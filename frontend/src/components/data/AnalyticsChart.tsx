@@ -67,9 +67,10 @@ export function AnalyticsChart({
             />
             <Bar
               dataKey={metric}
-              fill="#102A5C"
+              fill="#0B1F44"
               radius={[4, 4, 0, 0]}
               maxBarSize={28}
+              isAnimationActive={false}
             />
           </BarChart>
         </ResponsiveContainer>

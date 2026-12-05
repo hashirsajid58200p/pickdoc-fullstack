@@ -4,12 +4,13 @@ import { Icon } from './Icon';
 
 interface ImagePlaceholderProps {
   slotId: string;
-  /** Live uploaded image URL (e.g., Cloudinary avatar) takes precedence over placeholder */
   src?: string | null;
   alt?: string;
   className?: string;
   compact?: boolean;
   priority?: boolean;
+  /** Optional initials shown cleanly for compact doctor avatar slots until portrait is generated */
+  initials?: string;
 }
 
 export function ImagePlaceholder({
@@ -19,6 +20,7 @@ export function ImagePlaceholder({
   className,
   compact = false,
   priority = false,
+  initials,
 }: ImagePlaceholderProps) {
   const spec = getImageSlot(slotId);
   const resolvedSrc = src || spec.src;
@@ -27,10 +29,10 @@ export function ImagePlaceholder({
     return (
       <div
         className={cn(
-          'relative overflow-hidden bg-[#ECEFF4] border border-[rgba(15,23,42,0.08)]',
+          'relative overflow-hidden bg-[#E8F0FC] border border-[rgba(11,31,68,0.08)]',
           className,
         )}
-        style={{ aspectRatio: spec.aspectRatio }}
+        style={{ aspectRatio: compact ? undefined : spec.aspectRatio }}
       >
         <img
           src={resolvedSrc}
@@ -42,28 +44,49 @@ export function ImagePlaceholder({
     );
   }
 
+  if (compact) {
+    return (
+      <div
+        role="img"
+        aria-label={alt ?? spec.alt}
+        className={cn(
+          'relative overflow-hidden bg-[#0B1F44] text-white border border-[rgba(11,31,68,0.12)] flex items-center justify-center select-none font-medium text-[13px] tracking-tight',
+          className,
+        )}
+      >
+        {initials ? (
+          <span>{initials}</span>
+        ) : (
+          <Icon name="ph:user-circle" size={20} className="text-white/80" />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       role="img"
       aria-label={alt ?? spec.alt}
       className={cn(
-        'relative overflow-hidden bg-[#ECEFF4] border border-dashed border-[rgba(16,42,92,0.22)] flex flex-col items-center justify-center text-center select-none',
-        compact ? 'p-2' : 'p-4',
+        'relative overflow-hidden bg-[#EDF2F8] border border-[rgba(11,31,68,0.1)] flex flex-col justify-between p-4 select-none clinical-grid-bg',
         className,
       )}
       style={{ aspectRatio: spec.aspectRatio }}
     >
-      <div className="w-8 h-8 rounded-[8px] bg-[#FFFFFF] border border-[rgba(15,23,42,0.09)] flex items-center justify-center text-[#102A5C] mb-2">
-        <Icon name="ph:image-square" size={16} />
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#FFFFFF] border border-[rgba(11,31,68,0.09)] font-mono text-[11px] text-[#0B1F44]">
+          <Icon name="ph:image-square" size={14} className="text-[#0B1F44]" />
+          {spec.id}
+        </span>
+        <span className="font-mono text-[11px] text-[#64748B] bg-[#FFFFFF]/80 px-2 py-0.5 rounded-[6px] border border-[rgba(11,31,68,0.07)] tabular-nums">
+          {spec.recommendedSize}
+        </span>
       </div>
-      {!compact && (
-        <>
-          <p className="text-[12px] font-medium text-[#0F172A] leading-4">{spec.label}</p>
-          <p className="font-mono text-[11px] text-[#64748B] mt-1 tabular-nums">
-            {spec.id} · {spec.recommendedSize}
-          </p>
-        </>
-      )}
+
+      <div className="bg-[#FFFFFF]/92 border border-[rgba(11,31,68,0.09)] rounded-[10px] p-3">
+        <p className="text-[13px] font-medium text-[#0A1931]">{spec.label}</p>
+        <p className="text-[12px] text-[#64748B] mt-0.5 line-clamp-2">{spec.promptHint}</p>
+      </div>
     </div>
   );
 }

@@ -43,3 +43,6 @@ out/
 *.njsproj
 *.sln
 *.sw?
+
+# Local reference repos (do not commit)
+references/

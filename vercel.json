@@ -2,18 +2,11 @@
   "version": 2,
   "builds": [
     {
-      "src": "backend/server.js",
+      "src": "backend/dist/server.js",
       "use": "@vercel/node"
     },
     {
       "src": "frontend/package.json",
-      "use": "@vercel/static-build",
-      "config": {
-        "distDir": "dist"
-      }
-    },
-    {
-      "src": "admin/package.json",
       "use": "@vercel/static-build",
       "config": {
         "distDir": "dist"
@@ -23,39 +16,15 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "backend/server.js"
-    },
-    {
-      "src": "/admin/favicon.ico",
-      "dest": "admin/favicon.ico"
-    },
-    {
-      "src": "/admin/favicon.svg",
-      "dest": "admin/favicon.svg"
-    },
-    {
-      "src": "/admin/assets/(.*)",
-      "dest": "admin/assets/$1"
-    },
-    {
-      "src": "/admin/(.*)",
-      "dest": "admin/index.html"
-    },
-    {
-      "src": "/admin",
-      "dest": "admin/index.html"
+      "dest": "backend/dist/server.js"
     },
     {
       "src": "/assets/(.*)",
       "dest": "frontend/assets/$1"
     },
     {
-      "src": "/favicon.ico",
-      "dest": "frontend/favicon.ico"
-    },
-    {
-      "src": "/favicon.svg",
-      "dest": "frontend/favicon.svg"
+      "src": "/images/(.*)",
+      "dest": "frontend/images/$1"
     },
     {
       "handle": "filesystem"

@@ -1,9 +1,29 @@
 services:
+  mongo:
+    image: mongo:7
+    container_name: clinical-mongo
+    restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: |
+        mongosh --quiet --eval "
+          try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }).ok }
+        "
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - clinical-network
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: prescripto-backend
+    container_name: clinical-backend
     restart: unless-stopped
     ports:
       - "4000:4000"
@@ -13,17 +33,22 @@ services:
     environment:
       - PORT=4000
       - NODE_ENV=development
+      - MONGODB_URI=mongodb://mongo:27017/clinical_platform?replicaSet=rs0
+      - CORS_ORIGINS=http://localhost:5173
     volumes:
       - ./backend:/app
       - /app/node_modules
+    depends_on:
+      mongo:
+        condition: service_healthy
     networks:
-      - prescripto-network
+      - clinical-network
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: prescripto-frontend
+    container_name: clinical-frontend
     restart: unless-stopped
     ports:
       - "5173:5173"
@@ -31,37 +56,18 @@ services:
       - path: ./frontend/.env
         required: false
     environment:
-      - VITE_BACKEND_URL=http://localhost:4000
+      - VITE_API_URL=http://localhost:4000/api/v1
     volumes:
       - ./frontend:/app
       - /app/node_modules
     depends_on:
       - backend
     networks:
-      - prescripto-network
+      - clinical-network
 
-  admin:
-    build:
-      context: ./admin
-      dockerfile: Dockerfile
-    container_name: prescripto-admin
-    restart: unless-stopped
-    ports:
-      - "5174:5174"
-    env_file:
-      - path: ./admin/.env
-        required: false
-    environment:
-      - VITE_BACKEND_URL=http://localhost:4000
-      - VITE_CURRENCY=$
-    volumes:
-      - ./admin:/app
-      - /app/node_modules
-    depends_on:
-      - backend
-    networks:
-      - prescripto-network
+volumes:
+  mongo-data:
 
 networks:
-  prescripto-network:
+  clinical-network:
     driver: bridge

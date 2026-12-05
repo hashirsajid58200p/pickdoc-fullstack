@@ -1,19 +1,22 @@
 {
-  "name": "prescripto-full-stack",
-  "version": "1.0.0",
+  "name": "clinical-scheduling-platform",
+  "version": "2.0.0",
   "private": true,
-  "description": "Prescripto Doctor Appointment Booking System",
+  "description": "Full-stack timezone-aware clinical appointment scheduling and practice management platform",
   "scripts": {
-    "install:all": "npm install --prefix backend && npm install --prefix frontend && npm install --prefix admin",
-    "dev:backend": "npm run server --prefix backend",
+    "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "dev:backend": "npm run dev --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
-    "dev": "concurrently --kill-others-on-fail -n \"BACKEND,FRONTEND,ADMIN\" -c \"cyan,green,yellow\" \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:admin\"",
+    "dev": "concurrently --kill-others-on-fail -n \"BACKEND,FRONTEND\" -c \"blue,green\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "seed": "npm run seed --prefix backend",
+    "typecheck": "npm run typecheck --prefix backend && npm run typecheck --prefix frontend",
+    "test": "npm test --prefix backend",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
-    "docker:logs": "docker compose logs -f",
-    "docker:build": "docker compose build"
+    "docker:logs": "docker compose logs -f"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "^9.1.2"
   }
 }

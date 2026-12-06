@@ -1,17 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/data/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ModalDialog } from '@/components/ui/Dialog';
+import { Icon } from '@/components/ui/Icon';
 import { FieldLabel, Textarea } from '@/components/ui/Input';
 import { SegmentedTabs } from '@/components/ui/Tabs';
+import { PatientRecordsDrawer } from '@/features/clinical/PatientRecordsDrawer';
+import { PrescriptionComposerDialog } from '@/features/clinical/PrescriptionComposerDialog';
+import { PrescriptionViewerDialog } from '@/features/clinical/PrescriptionViewerDialog';
 import { api, getApiErrorMessage } from '@/lib/api';
+import { downloadAuthenticatedFile } from '@/lib/downloads';
 import { detectUserTimeZone, formatUtcDateInTz, formatUtcTimeInTz } from '@/lib/time';
 import { formatCurrency } from '@/lib/utils';
-import type { Appointment, BookingStatus } from '@/types/api';
+import type { Appointment, BookingStatus, Prescription } from '@/types/api';
 
 function toneForStatus(status: BookingStatus) {
   if (status === 'ACCEPTED' || status === 'COMPLETED') return 'open' as const;
@@ -25,6 +31,10 @@ export function DoctorAppointmentsPage() {
   const [tab, setTab] = useState<'upcoming' | 'past' | 'cancelled' | 'all'>('upcoming');
   const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+
+  const [rxComposerTarget, setRxComposerTarget] = useState<Appointment | null>(null);
+  const [viewerRx, setViewerRx] = useState<Prescription | null>(null);
+  const [recordsTarget, setRecordsTarget] = useState<Appointment | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['doctor-appointments', tab],
@@ -65,6 +75,24 @@ export function DoctorAppointmentsPage() {
     },
     onError: (err) => toast.error(getApiErrorMessage(err, 'Cancel failed')),
   });
+
+  const handleOpenRx = async (appt: Appointment) => {
+    try {
+      const res = await api.get(`/prescriptions/appointment/${appt._id}`);
+      setViewerRx(res.data.data as Prescription);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Unable to load prescription'));
+    }
+  };
+
+  const handleDownloadIcs = async (appt: Appointment) => {
+    try {
+      await downloadAuthenticatedFile(`/bookings/${appt._id}/ics`, `Pickdoc-${appt.uid}.ics`);
+      toast.success('Calendar invite (.ics) downloaded');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Unable to download calendar invite'));
+    }
+  };
 
   const columns: ColumnDef<Appointment, unknown>[] = [
     {
@@ -134,6 +162,9 @@ export function DoctorAppointmentsPage() {
       enableSorting: false,
       cell: ({ row }) => {
         const appt = row.original;
+        const canWriteRx = appt.status === 'ACCEPTED' || appt.status === 'COMPLETED';
+        const isUpcoming = ['PENDING', 'ACCEPTED'].includes(appt.status);
+
         return (
           <div className="flex flex-wrap items-center gap-1.5">
             {appt.status === 'PENDING' && (
@@ -161,6 +192,15 @@ export function DoctorAppointmentsPage() {
             )}
             {appt.status === 'ACCEPTED' && (
               <>
+                {appt.visitMode === 'ONLINE' && (
+                  <Link
+                    to={`/consultations/${appt._id}/room`}
+                    className="h-8 px-2.5 rounded-[8px] bg-[#0B1F44] hover:bg-[#07152E] text-white text-[12px] font-medium inline-flex items-center gap-1 transition-colors"
+                  >
+                    <Icon name="ph:video-camera" size={14} />
+                    Video
+                  </Link>
+                )}
                 <Button
                   size="sm"
                   onClick={() => statusMutation.mutate({ id: appt._id, status: 'COMPLETED' })}
@@ -183,6 +223,32 @@ export function DoctorAppointmentsPage() {
                 </Button>
               </>
             )}
+            {canWriteRx &&
+              (appt.prescriptionId ? (
+                <Button variant="secondary" size="sm" onClick={() => handleOpenRx(appt)}>
+                  <Icon name="ph:file-pdf" size={14} />
+                  View Rx
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setRxComposerTarget(appt)}
+                >
+                  <Icon name="ph:prescription" size={14} />
+                  Write Rx
+                </Button>
+              ))}
+            <Button variant="ghost" size="sm" onClick={() => setRecordsTarget(appt)}>
+              <Icon name="ph:clipboard-text" size={14} />
+              Records
+            </Button>
+            {isUpcoming && (
+              <Button variant="ghost" size="sm" onClick={() => handleDownloadIcs(appt)}>
+                <Icon name="ph:calendar-plus" size={14} />
+                .ics
+              </Button>
+            )}
           </div>
         );
       },
@@ -197,7 +263,7 @@ export function DoctorAppointmentsPage() {
             Appointments
           </h1>
           <p className="text-[14px] text-[#475569] mt-1">
-            Confirm, complete, or mark no-shows across your patient schedule.
+            Confirm visits, launch video rooms, issue prescriptions, and inspect patient records.
           </p>
         </div>
         <SegmentedTabs
@@ -252,6 +318,27 @@ export function DoctorAppointmentsPage() {
           </div>
         </div>
       </ModalDialog>
+
+      <PrescriptionComposerDialog
+        appointment={rxComposerTarget}
+        open={Boolean(rxComposerTarget)}
+        onOpenChange={(open) => !open && setRxComposerTarget(null)}
+        onCreated={(rx) => setViewerRx(rx)}
+      />
+
+      <PrescriptionViewerDialog
+        prescription={viewerRx}
+        open={Boolean(viewerRx)}
+        onOpenChange={(open) => !open && setViewerRx(null)}
+      />
+
+      <PatientRecordsDrawer
+        patientId={recordsTarget?.patientId ?? null}
+        patientName={recordsTarget?.patientSnapshot.name}
+        appointmentId={recordsTarget?._id ?? null}
+        open={Boolean(recordsTarget)}
+        onOpenChange={(open) => !open && setRecordsTarget(null)}
+      />
     </div>
   );
 }

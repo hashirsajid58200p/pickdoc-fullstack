@@ -10,7 +10,9 @@ import { Icon } from '@/components/ui/Icon';
 import { ImagePlaceholder } from '@/components/ui/ImagePlaceholder';
 import { FieldLabel, Textarea } from '@/components/ui/Input';
 import { SegmentedTabs } from '@/components/ui/Tabs';
+import { PrescriptionViewerDialog } from '@/features/clinical/PrescriptionViewerDialog';
 import { api, getApiErrorMessage } from '@/lib/api';
+import { downloadAuthenticatedFile } from '@/lib/downloads';
 import {
   detectUserTimeZone,
   formatUtcDateInTz,
@@ -18,7 +20,13 @@ import {
   getMonthRangeIso,
 } from '@/lib/time';
 import { cn, formatCurrency } from '@/lib/utils';
-import type { Appointment, AuditEvent, BookingStatus, GeneratedSlot } from '@/types/api';
+import type {
+  Appointment,
+  AuditEvent,
+  BookingStatus,
+  GeneratedSlot,
+  Prescription,
+} from '@/types/api';
 
 function statusBadgeTone(status: BookingStatus) {
   switch (status) {
@@ -52,6 +60,7 @@ export function PatientAppointmentsPage() {
   const [reviewTarget, setReviewTarget] = useState<Appointment | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+  const [viewerRx, setViewerRx] = useState<Prescription | null>(null);
 
   const userTz = detectUserTimeZone();
 
@@ -162,6 +171,24 @@ export function PatientAppointmentsPage() {
   const activeResDate =
     resDate && resAvailableDates.has(resDate) ? resDate : Array.from(resAvailableDates).sort()[0] ?? null;
 
+  const handleDownloadIcs = async (appt: Appointment) => {
+    try {
+      await downloadAuthenticatedFile(`/bookings/${appt._id}/ics`, `Pickdoc-${appt.uid}.ics`);
+      toast.success('Calendar invite (.ics) downloaded');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Unable to download calendar invite'));
+    }
+  };
+
+  const handleOpenRx = async (appt: Appointment) => {
+    try {
+      const res = await api.get(`/prescriptions/appointment/${appt._id}`);
+      setViewerRx(res.data.data as Prescription);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Unable to load prescription'));
+    }
+  };
+
   return (
     <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -174,15 +201,25 @@ export function PatientAppointmentsPage() {
           </p>
         </div>
 
-        <SegmentedTabs
-          value={tab}
-          onChange={setTab}
-          items={[
-            { value: 'upcoming', label: 'Upcoming' },
-            { value: 'past', label: 'Past' },
-            { value: 'cancelled', label: 'Cancelled' },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/records"
+            className="h-9 px-3.5 rounded-[8px] border border-[rgba(15,23,42,0.14)] bg-[#FFFFFF] hover:bg-[#ECEFF4] text-[13px] font-medium text-[#0F172A] inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Icon name="ph:clipboard-text" size={16} />
+            Records &amp; Rx
+          </Link>
+
+          <SegmentedTabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'upcoming', label: 'Upcoming' },
+              { value: 'past', label: 'Past' },
+              { value: 'cancelled', label: 'Cancelled' },
+            ]}
+          />
+        </div>
       </div>
 
       {isLoading ? (
@@ -269,6 +306,15 @@ export function PatientAppointmentsPage() {
                 <div className="flex flex-wrap items-center gap-2 md:justify-end shrink-0">
                   {tab === 'upcoming' && ['PENDING', 'ACCEPTED'].includes(appt.status) && (
                     <>
+                      {appt.visitMode === 'ONLINE' && (
+                        <Link
+                          to={`/consultations/${appt._id}/room`}
+                          className="h-8 px-3 rounded-[8px] bg-[#0B1F44] hover:bg-[#07152E] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <Icon name="ph:video-camera" size={14} />
+                          Join video
+                        </Link>
+                      )}
                       {appt.paymentStatus === 'UNPAID' && (
                         <Button
                           size="sm"
@@ -278,6 +324,14 @@ export function PatientAppointmentsPage() {
                           Pay {formatCurrency(appt.amount, appt.currency)}
                         </Button>
                       )}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleDownloadIcs(appt)}
+                      >
+                        <Icon name="ph:calendar-plus" size={14} />
+                        Calendar (.ics)
+                      </Button>
                       <Button
                         variant="secondary"
                         size="sm"
@@ -293,6 +347,17 @@ export function PatientAppointmentsPage() {
                         Cancel
                       </Button>
                     </>
+                  )}
+
+                  {appt.prescriptionId && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleOpenRx(appt)}
+                    >
+                      <Icon name="ph:file-pdf" size={14} />
+                      Rx PDF
+                    </Button>
                   )}
 
                   {appt.status === 'COMPLETED' && !appt.hasReview && (
@@ -505,6 +570,12 @@ export function PatientAppointmentsPage() {
           ))}
         </div>
       </ModalDialog>
+
+      <PrescriptionViewerDialog
+        prescription={viewerRx}
+        open={Boolean(viewerRx)}
+        onOpenChange={(open) => !open && setViewerRx(null)}
+      />
     </div>
   );
 }

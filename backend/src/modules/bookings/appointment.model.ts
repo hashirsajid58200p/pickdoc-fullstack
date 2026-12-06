@@ -52,6 +52,11 @@ export interface IAppointment extends Document<Types.ObjectId> {
     email: string;
     phone: string;
   };
+  meetingRoom: {
+    provider: 'JITSI';
+    roomName: string;
+    joinUrl: string;
+  } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -93,7 +98,7 @@ const appointmentSchema = new Schema<IAppointment>(
       slug: { type: String, required: true },
       speciality: { type: String, required: true },
       degree: { type: String, required: true },
-      imageSlotId: { type: String, default: 'doctor-portrait-01' },
+      imageSlotId: { type: String, default: 'doctor-unassigned' },
       avatarUrl: { type: String, default: null },
     },
     consultationSnapshot: {
@@ -105,6 +110,14 @@ const appointmentSchema = new Schema<IAppointment>(
       name: { type: String, required: true },
       email: { type: String, required: true },
       phone: { type: String, default: '' },
+    },
+    meetingRoom: {
+      type: {
+        provider: { type: String, enum: ['JITSI'], required: true },
+        roomName: { type: String, required: true },
+        joinUrl: { type: String, required: true },
+      },
+      default: null,
     },
   },
   { timestamps: true },

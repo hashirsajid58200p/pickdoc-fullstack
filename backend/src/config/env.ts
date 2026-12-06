@@ -23,6 +23,12 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional().default(''),
   CLIENT_URL: z.string().url().default('http://localhost:5173'),
   CURRENCY: z.string().length(3).default('USD'),
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASS: z.string().optional().default(''),
+  SMTP_FROM: z.string().default('Pickdoc Scheduling <scheduling@pickdoc.org>'),
+  TELEHEALTH_BASE_URL: z.string().url().default('https://meet.jit.si'),
 });
 
 const parsed = envSchema.safeParse(process.env);

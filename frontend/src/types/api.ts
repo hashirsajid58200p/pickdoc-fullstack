@@ -150,9 +150,88 @@ export interface Appointment {
     email: string;
     phone: string;
   };
+  meetingRoom?: {
+    provider: 'JITSI';
+    roomName: string;
+    joinUrl: string;
+  } | null;
+  prescriptionId?: string | null;
+  rxCode?: string | null;
   hasReview?: boolean;
   reviewRating?: number | null;
   createdAt: string;
+}
+
+export interface PrescriptionMedication {
+  name: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+}
+
+export interface Prescription {
+  _id: string;
+  rxCode: string;
+  appointmentId: string;
+  appointmentUid: string;
+  doctorId: string;
+  patientId: string;
+  diagnosis: string;
+  clinicalNotes: string;
+  medications: PrescriptionMedication[];
+  advice: string;
+  followUpDate: string | null;
+  doctorSnapshot: {
+    name: string;
+    speciality: string;
+    degree: string;
+    clinicAddress: string;
+  };
+  patientSnapshot: {
+    name: string;
+    email: string;
+    phone: string;
+    dob: string | null;
+    gender: string;
+  };
+  issuedAt: string;
+}
+
+export type MedicalRecordCategory =
+  | 'LAB_REPORT'
+  | 'IMAGING'
+  | 'REFERRAL'
+  | 'CLINICAL_NOTE'
+  | 'DISCHARGE_SUMMARY';
+
+export interface MedicalRecord {
+  _id: string;
+  patientId: string;
+  appointmentId: string | null;
+  uploadedById: string;
+  uploadedByRole: 'PATIENT' | 'DOCTOR';
+  title: string;
+  category: MedicalRecordCategory;
+  notes: string;
+  originalFilename: string;
+  mimeType: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp';
+  sizeBytes: number;
+  recordedAt: string;
+  createdAt: string;
+}
+
+export interface TelehealthRoomResponse {
+  appointment: Appointment;
+  room: {
+    provider: 'JITSI';
+    roomName: string;
+    joinUrl: string;
+  };
+  participant: {
+    displayName: string;
+    role: 'PATIENT' | 'DOCTOR';
+  };
 }
 
 export interface AuditEvent {

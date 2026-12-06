@@ -44,7 +44,7 @@ const createDoctorSchema = z.object({
     .default('America/New_York')
     .refine((tz) => isValidIanaTimeZone(tz), 'Invalid IANA time zone'),
   defaultFee: z.coerce.number().min(0).max(5000).default(85),
-  imageSlotId: z.string().trim().default('doctor-portrait-01'),
+  imageSlotId: z.string().trim().default('doctor-unassigned'),
   clinicAddress: z.object({
     line1: z.string().trim().min(2).max(200),
     line2: z.string().trim().max(200).optional().default(''),

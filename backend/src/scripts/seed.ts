@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import PDFDocument from 'pdfkit';
 import { connectDB, disconnectDB } from '../config/db.js';
 import { env } from '../config/env.js';
 import { AppointmentAuditModel } from '../modules/audit/audit.model.js';
@@ -7,6 +8,11 @@ import { ConsultationTypeModel } from '../modules/consultationTypes/consultation
 import { DoctorModel } from '../modules/doctors/doctor.model.js';
 import { DoctorOutOfOfficeModel } from '../modules/ooo/ooo.model.js';
 import { PaymentModel } from '../modules/payments/payment.model.js';
+import { PrescriptionModel } from '../modules/prescriptions/prescription.model.js';
+import {
+  MedicalRecordBlobModel,
+  MedicalRecordModel,
+} from '../modules/records/record.model.js';
 import { ReviewModel } from '../modules/reviews/review.model.js';
 import { DoctorScheduleModel } from '../modules/schedules/schedule.model.js';
 import { SlotHoldModel } from '../modules/slots/slotHold.model.js';
@@ -138,7 +144,70 @@ const DOCTORS_SEED = [
     imageSlotId: 'doctor-portrait-08',
     baseFee: 125,
   },
+  {
+    slug: 'dr-amara-okafor',
+    name: 'Dr. Amara Okafor',
+    email: 'amara.okafor@clinic.local',
+    speciality: 'Neurology',
+    degree: 'MBBS, FRCP — Senior Clinical Neurologist',
+    experienceYears: 19,
+    about:
+      'Senior consultant neurologist focusing on complex headache management, memory clinics, movement disorders, and comprehensive neurological diagnostics.',
+    languages: ['English', 'Yoruba'],
+    clinicAddress: { line1: '104 Wimpole Specialist House', line2: 'Marylebone', city: 'London' },
+    timeZone: 'Europe/London',
+    imageSlotId: 'doctor-portrait-09',
+    baseFee: 140,
+  },
+  {
+    slug: 'dr-arthur-whitaker',
+    name: 'Dr. Arthur Whitaker',
+    email: 'arthur.whitaker@clinic.local',
+    speciality: 'Cardiology',
+    degree: 'MD, FACC — Chief Clinical Cardiologist',
+    experienceYears: 24,
+    about:
+      'Veteran clinical cardiologist specializing in preventive heart care, complex lipid management, valve evaluations, and second-opinion cardiovascular reviews.',
+    languages: ['English'],
+    clinicAddress: { line1: '275 Commonwealth Heart Pavilion', line2: 'Floor 4', city: 'Boston' },
+    timeZone: 'America/New_York',
+    imageSlotId: 'doctor-portrait-10',
+    baseFee: 150,
+  },
 ];
+
+async function createSampleLabPdfBuffer(): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 48 });
+    const chunks: Buffer[] = [];
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    doc.rect(0, 0, doc.page.width, 64).fill('#0B1F44');
+    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(16).text('Pickdoc Diagnostic Lab Report', 48, 22);
+
+    doc
+      .fillColor('#0A1931')
+      .font('Helvetica-Bold')
+      .fontSize(12)
+      .text('7-Day Ambulatory Blood Pressure & Fasting Lipid Panel', 48, 92);
+    doc
+      .fillColor('#475569')
+      .font('Helvetica')
+      .fontSize(10)
+      .text('Patient: Ayesha Siddiqui  ·  Ordering Physician: Dr. Nadia Farooq', 48, 114);
+
+    doc.moveDown(1.5);
+    doc.fillColor('#0A1931').font('Helvetica').fontSize(10);
+    doc.text('Mean Daytime BP: 131 / 82 mmHg (7-day home cuff log)');
+    doc.text('Mean Nighttime BP: 118 / 74 mmHg (normal nocturnal dipping)');
+    doc.text('Total Cholesterol: 194 mg/dL  |  LDL: 118 mg/dL  |  HDL: 54 mg/dL');
+    doc.text('Triglycerides: 110 mg/dL  |  Resting Heart Rate: 68 bpm');
+
+    doc.end();
+  });
+}
 
 async function runSeed(): Promise<void> {
   await connectDB();
@@ -154,6 +223,9 @@ async function runSeed(): Promise<void> {
     PaymentModel.deleteMany({}),
     AppointmentAuditModel.deleteMany({}),
     ReviewModel.deleteMany({}),
+    PrescriptionModel.deleteMany({}),
+    MedicalRecordModel.deleteMany({}),
+    MedicalRecordBlobModel.deleteMany({}),
   ]);
 
   const adminPass = await bcrypt.hash(env.ADMIN_PASSWORD, 12);
@@ -308,6 +380,7 @@ async function runSeed(): Promise<void> {
     'Calm bedside manner and very responsive to questions about side effects.',
   ];
 
+  const completedAppointments = [];
   for (let i = 0; i < 4; i++) {
     const doc = createdDoctors[i];
     const type = typesByDocId.get(doc._id.toString())![0];
@@ -380,10 +453,103 @@ async function runSeed(): Promise<void> {
       comment: sampleReviews[i],
     });
 
+    completedAppointments.push(completedAppt);
+
     await DoctorModel.findByIdAndUpdate(doc._id, {
       $set: { ratingAvg: rating, ratingCount: 1 },
     });
   }
+
+  // Seed structured Digital Prescription (RX-SEED01) linked to APT-SEED01
+  const firstCompleted = completedAppointments[0];
+  const nadiaClinicAddress = [
+    createdDoctors[0].clinicAddress.line1,
+    createdDoctors[0].clinicAddress.line2,
+    createdDoctors[0].clinicAddress.city,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  await PrescriptionModel.create({
+    rxCode: 'RX-SEED01',
+    appointmentId: firstCompleted._id,
+    appointmentUid: firstCompleted.uid,
+    doctorId: createdDoctors[0]._id,
+    patientId: patient1._id,
+    diagnosis: 'Stage 1 Essential Hypertension — Controlled',
+    clinicalNotes:
+      '7-day home ambulatory average 131/82 mmHg. Tolerating current regimen well with no ankle edema or dizziness.',
+    medications: [
+      {
+        name: 'Amlodipine',
+        dosage: '5 mg',
+        frequency: 'Once daily (morning)',
+        duration: '90 days',
+        instructions: 'Take after breakfast with water. Record morning BP 3x weekly.',
+      },
+      {
+        name: 'Atorvastatin',
+        dosage: '20 mg',
+        frequency: 'Once daily (bedtime)',
+        duration: '90 days',
+        instructions: 'Take consistently in the evening for preventive lipid control.',
+      },
+    ],
+    advice:
+      'Maintain sodium intake below 2,000 mg/day, brisk 30-minute walks 5 days/week, and repeat fasting lipid panel prior to follow-up.',
+    followUpDate: new Date(now + 45 * 86_400_000),
+    doctorSnapshot: {
+      name: createdDoctors[0].name,
+      speciality: createdDoctors[0].speciality,
+      degree: createdDoctors[0].degree,
+      clinicAddress: nadiaClinicAddress,
+    },
+    patientSnapshot: {
+      name: patient1.name,
+      email: patient1.email,
+      phone: patient1.phone,
+      dob: patient1.dob,
+      gender: patient1.gender,
+    },
+    issuedAt: new Date(now - 2 * 86_400_000),
+  });
+
+  await AppointmentAuditModel.create({
+    appointmentId: firstCompleted._id,
+    appointmentUid: firstCompleted.uid,
+    action: 'PRESCRIPTION_ISSUED',
+    actorId: createdDoctors[0]._id.toString(),
+    actorRole: 'DOCTOR',
+    metadata: { rxCode: 'RX-SEED01', medicationCount: 2 },
+  });
+
+  // Seed 1 sample PDF medical record for patient1 linked to APT-SEED01
+  const samplePdfBuf = await createSampleLabPdfBuffer();
+  const seededRecord = await MedicalRecordModel.create({
+    patientId: patient1._id,
+    appointmentId: firstCompleted._id,
+    uploadedById: patient1._id,
+    uploadedByRole: 'PATIENT',
+    title: '7-Day Ambulatory BP & Lipid Panel',
+    category: 'LAB_REPORT',
+    notes: 'Home cuff log and fasting cholesterol panel uploaded before follow-up review.',
+    originalFilename: '7-Day Ambulatory BP & Lipid Panel.pdf',
+    mimeType: 'application/pdf',
+    sizeBytes: samplePdfBuf.length,
+    recordedAt: new Date(now - 3 * 86_400_000),
+  });
+  await MedicalRecordBlobModel.create({
+    recordId: seededRecord._id,
+    data: samplePdfBuf,
+  });
+  await AppointmentAuditModel.create({
+    appointmentId: firstCompleted._id,
+    appointmentUid: firstCompleted.uid,
+    action: 'RECORD_ATTACHED',
+    actorId: patient1._id.toString(),
+    actorRole: 'PATIENT',
+    metadata: { recordId: seededRecord._id.toString(), title: seededRecord.title },
+  });
 
   // Upcoming confirmed visit for patient1 with Dr. Nadia
   const upcomingStart = new Date(now + 2 * 86_400_000);
@@ -433,6 +599,63 @@ async function runSeed(): Promise<void> {
     action: 'CREATED',
     actorId: patient1._id.toString(),
     actorRole: 'PATIENT',
+  });
+
+  // Upcoming ONLINE Telehealth appointment (APT-VID01) for patient1 with Dr. Nadia
+  const videoStart = new Date(now + 1 * 86_400_000);
+  videoStart.setUTCHours(16, 0, 0, 0);
+  const nadiaOnlineType = typesByDocId.get(createdDoctors[0]._id.toString())![1];
+  const videoEnd = new Date(videoStart.getTime() + nadiaOnlineType.durationMinutes * 60_000);
+  const videoRoomName = 'pickdoc-apt-vid01-cardio-followup';
+  const videoAppt = await AppointmentModel.create({
+    uid: 'APT-VID01',
+    patientId: patient1._id,
+    doctorId: createdDoctors[0]._id,
+    consultationTypeId: nadiaOnlineType._id,
+    startUtc: videoStart,
+    endUtc: videoEnd,
+    bufferedStartUtc: videoStart,
+    bufferedEndUtc: new Date(videoEnd.getTime() + 5 * 60_000),
+    patientTimeZone: patient1.timeZone,
+    doctorTimeZone: DOCTORS_SEED[0].timeZone,
+    status: 'ACCEPTED',
+    visitMode: 'ONLINE',
+    amount: nadiaOnlineType.price,
+    currency: 'USD',
+    paymentStatus: 'PAID',
+    patientNotes: 'Reviewing latest fasting lipid panel and morning blood pressure readings.',
+    meetingRoom: {
+      provider: 'JITSI',
+      roomName: videoRoomName,
+      joinUrl: `${env.TELEHEALTH_BASE_URL.replace(/\/$/, '')}/${videoRoomName}`,
+    },
+    doctorSnapshot: {
+      name: createdDoctors[0].name,
+      slug: createdDoctors[0].slug,
+      speciality: createdDoctors[0].speciality,
+      degree: createdDoctors[0].degree,
+      imageSlotId: createdDoctors[0].imageSlotId,
+      avatarUrl: createdDoctors[0].avatarUrl,
+    },
+    consultationSnapshot: {
+      title: nadiaOnlineType.title,
+      durationMinutes: nadiaOnlineType.durationMinutes,
+      visitMode: nadiaOnlineType.visitMode,
+    },
+    patientSnapshot: {
+      name: patient1.name,
+      email: patient1.email,
+      phone: patient1.phone,
+    },
+  });
+
+  await AppointmentAuditModel.create({
+    appointmentId: videoAppt._id,
+    appointmentUid: videoAppt.uid,
+    action: 'CREATED',
+    actorId: patient1._id.toString(),
+    actorRole: 'PATIENT',
+    metadata: { visitMode: 'ONLINE' },
   });
 
   console.log('Seed complete:');

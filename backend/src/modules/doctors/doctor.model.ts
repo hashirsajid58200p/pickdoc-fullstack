@@ -46,7 +46,7 @@ const doctorSchema = new Schema<IDoctor>(
     passwordHash: { type: String, required: true, select: false },
     tokenVersion: { type: Number, default: 0 },
     avatarUrl: { type: String, default: null },
-    imageSlotId: { type: String, default: 'doctor-portrait-01' },
+    imageSlotId: { type: String, default: 'doctor-unassigned' },
     speciality: { type: String, required: true, index: true },
     degree: { type: String, required: true, trim: true },
     experienceYears: { type: Number, required: true, min: 0, max: 60 },

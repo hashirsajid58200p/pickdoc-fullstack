@@ -28,3 +28,16 @@ export const bookingRateLimiter = rateLimit({
     message: 'Too many booking requests. Please wait a moment and try again.',
   },
 });
+
+export const publicVerifyRateLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: skipInTest,
+  message: {
+    success: false,
+    code: 'RATE_LIMITED',
+    message: 'Too many verification lookups. Please wait a moment and try again.',
+  },
+});

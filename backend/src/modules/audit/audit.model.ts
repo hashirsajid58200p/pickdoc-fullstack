@@ -9,7 +9,9 @@ export type AuditAction =
   | 'COMPLETED'
   | 'NO_SHOW'
   | 'PAYMENT_CREATED'
-  | 'PAYMENT_CONFIRMED';
+  | 'PAYMENT_CONFIRMED'
+  | 'PRESCRIPTION_ISSUED'
+  | 'RECORD_ATTACHED';
 
 export interface IAppointmentAudit extends Document {
   appointmentId: Types.ObjectId;
@@ -38,6 +40,8 @@ const appointmentAuditSchema = new Schema<IAppointmentAudit>(
         'NO_SHOW',
         'PAYMENT_CREATED',
         'PAYMENT_CONFIRMED',
+        'PRESCRIPTION_ISSUED',
+        'RECORD_ATTACHED',
       ],
       required: true,
     },

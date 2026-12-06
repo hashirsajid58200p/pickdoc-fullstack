@@ -10,8 +10,11 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { bookingRouter } from './modules/bookings/booking.routes.js';
 import { consultationTypeRouter } from './modules/consultationTypes/consultationType.routes.js';
 import { doctorRouter } from './modules/doctors/doctor.routes.js';
+import { eventRouter } from './modules/events/event.routes.js';
 import { oooRouter } from './modules/ooo/ooo.routes.js';
 import { paymentRouter, stripeWebhookHandler } from './modules/payments/payment.routes.js';
+import { prescriptionRouter } from './modules/prescriptions/prescription.routes.js';
+import { recordRouter } from './modules/records/record.routes.js';
 import { reviewRouter } from './modules/reviews/review.routes.js';
 import { scheduleRouter } from './modules/schedules/schedule.routes.js';
 import { slotRouter } from './modules/slots/slot.routes.js';
@@ -55,11 +58,14 @@ export function createApp(): Express {
   });
 
   app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1/events', eventRouter);
   app.use('/api/v1/users', userRouter);
   app.use('/api/v1/doctors', doctorRouter);
   app.use('/api/v1/slots', slotRouter);
   app.use('/api/v1/bookings', bookingRouter);
   app.use('/api/v1/payments', paymentRouter);
+  app.use('/api/v1/prescriptions', prescriptionRouter);
+  app.use('/api/v1/records', recordRouter);
   app.use('/api/v1/reviews', reviewRouter);
   app.use('/api/v1', scheduleRouter);
   app.use('/api/v1', consultationTypeRouter);

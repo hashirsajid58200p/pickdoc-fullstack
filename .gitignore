@@ -33,6 +33,8 @@ build/
 out/
 **/out/
 .vercel
+*.tsbuildinfo
+**/*.tsbuildinfo
 
 # Editor/System directories
 .vscode/

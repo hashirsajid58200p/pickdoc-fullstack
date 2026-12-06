@@ -6,10 +6,10 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     <input
       ref={ref}
       className={cn(
-        'w-full h-10 px-3 rounded-[8px] bg-[#FFFFFF] text-[#0F172A] text-[14px] placeholder:text-[#64748B]',
-        'border border-[rgba(15,23,42,0.16)] transition-[border-color,background-color] duration-150',
-        'hover:border-[rgba(15,23,42,0.28)] focus:border-[#102A5C] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20',
-        'disabled:bg-[#F5F7FA] disabled:text-[#64748B] disabled:cursor-not-allowed',
+        'w-full h-11 px-3.5 rounded-[10px] bg-[#FFFFFF] text-[#0B1F44] text-[14px] placeholder:text-[#64748B]',
+        'border border-[rgba(11,31,68,0.16)] transition-[border-color,background-color,box-shadow] duration-150',
+        'hover:border-[rgba(11,31,68,0.28)] focus:border-[#0B1F44] focus:outline-none focus:ring-2 focus:ring-[#0B1F44]/15',
+        'disabled:bg-[#F6F8FB] disabled:text-[#64748B] disabled:cursor-not-allowed',
         className,
       )}
       {...props}
@@ -25,9 +25,9 @@ export const Textarea = forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'w-full min-h-[88px] px-3 py-2.5 rounded-[8px] bg-[#FFFFFF] text-[#0F172A] text-[14px] placeholder:text-[#64748B]',
-      'border border-[rgba(15,23,42,0.16)] transition-[border-color] duration-150 resize-y',
-      'hover:border-[rgba(15,23,42,0.28)] focus:border-[#102A5C] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20',
+      'w-full min-h-[96px] px-3.5 py-2.5 rounded-[10px] bg-[#FFFFFF] text-[#0B1F44] text-[14px] placeholder:text-[#64748B]',
+      'border border-[rgba(11,31,68,0.16)] transition-[border-color,box-shadow] duration-150 resize-y',
+      'hover:border-[rgba(11,31,68,0.28)] focus:border-[#0B1F44] focus:outline-none focus:ring-2 focus:ring-[#0B1F44]/15',
       className,
     )}
     {...props}
@@ -47,7 +47,7 @@ export function FieldLabel({
   return (
     <label
       htmlFor={htmlFor}
-      className="block text-[13px] font-medium text-[#0F172A] mb-1.5"
+      className="block text-[13px] font-medium text-[#0B1F44] mb-1.5"
     >
       {children}
       {required && (
@@ -62,7 +62,7 @@ export function FieldLabel({
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="mt-1 text-[12px] text-[#B91C1C]">
+    <p role="alert" className="mt-1.5 text-[12px] text-[#B91C1C]">
       {message}
     </p>
   );

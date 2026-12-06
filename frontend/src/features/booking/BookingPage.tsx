@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { MiniCalendar } from '@/components/kibo/MiniCalendar';
-import { Badge, Card, Skeleton } from '@/components/ui/Badge';
+import { BookingHoldIsland } from '@/components/motion/LiveAvailabilityPill';
+import { Skeleton } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { ImagePlaceholder } from '@/components/ui/ImagePlaceholder';
@@ -20,38 +22,15 @@ import { cn, formatCurrency } from '@/lib/utils';
 import type { ConsultationType, Doctor, GeneratedSlot, ReviewItem } from '@/types/api';
 import { TimezoneSelect } from './TimezoneSelect';
 
-function HoldCountdown({
-  expiresAt,
-  onExpire,
-}: {
-  expiresAt: string;
-  onExpire: () => void;
-}) {
-  const [secondsLeft, setSecondsLeft] = useState(() =>
-    Math.max(0, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000)),
-  );
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      const next = Math.max(0, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000));
-      setSecondsLeft(next);
-      if (next === 0) {
-        window.clearInterval(id);
-        onExpire();
-      }
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [expiresAt, onExpire]);
-
-  const mins = Math.floor(secondsLeft / 60);
-  const secs = secondsLeft % 60;
-
-  return (
-    <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-[#B45309] bg-[#FEF3C7] border border-[#FDE68A] px-2.5 py-1 rounded-[6px] tabular-nums">
-      <Icon name="ph:timer" size={14} />
-      Slot held · {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
-    </span>
-  );
+function formatReadableDay(isoDate: string | null) {
+  if (!isoDate) return 'No open day';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(y, m - 1, d));
 }
 
 export function BookingPage() {
@@ -132,6 +111,8 @@ export function BookingPage() {
   }, [slotResponse]);
 
   const sortedAvailableDates = useMemo(() => Array.from(availableDates).sort(), [availableDates]);
+  const quickDays = useMemo(() => sortedAvailableDates.slice(0, 5), [sortedAvailableDates]);
+
   const effectiveDate =
     selectedDate && availableDates.has(selectedDate)
       ? selectedDate
@@ -160,7 +141,7 @@ export function BookingPage() {
       });
     },
     onError: (err) => {
-      toast.error(getApiErrorMessage(err, 'Unable to hold slot'));
+      toast.error(getApiErrorMessage(err, 'Unable to reserve this time slot'));
       void queryClient.invalidateQueries({ queryKey: ['slots'] });
     },
   });
@@ -212,7 +193,7 @@ export function BookingPage() {
           return { appointment, checkoutUrl: checkoutRes.data.data.checkoutUrl as string };
         } catch (stripeErr) {
           toast.warning(
-            `${getApiErrorMessage(stripeErr, 'Stripe not configured')} — visit booked, settle payment from My Appointments`,
+            `${getApiErrorMessage(stripeErr, 'Online payment unavailable right now')} — your visit is booked and can be settled from My Appointments`,
           );
           return { appointment, checkoutUrl: null };
         }
@@ -238,18 +219,23 @@ export function BookingPage() {
 
   if (docLoading) {
     return (
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-10 space-y-6">
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="h-[460px] w-full rounded-[16px]" />
+      <div className="bg-[#F7F8FA] min-h-[calc(100vh-68px)] py-10">
+        <div className="max-w-[1240px] mx-auto px-5 sm:px-8 space-y-5">
+          <Skeleton className="h-6 w-56" />
+          <Skeleton className="h-[460px] w-full rounded-[20px]" />
+        </div>
       </div>
     );
   }
 
   if (!doctor) {
     return (
-      <div className="max-w-[640px] mx-auto px-4 py-20 text-center">
-        <h1 className="text-[24px] font-medium text-[#0F172A]">Physician not found</h1>
-        <Button className="mt-4" onClick={() => navigate('/doctors')}>
+      <div className="max-w-[640px] mx-auto px-5 py-24 text-center">
+        <h1 className="detent-display text-[38px] text-[#0B1F44]">Physician not found</h1>
+        <p className="text-[15px] text-[#526071] mt-2">
+          This profile may have moved or is no longer listed.
+        </p>
+        <Button className="mt-6 rounded-full" onClick={() => navigate('/doctors')}>
           Return to directory
         </Button>
       </div>
@@ -259,436 +245,518 @@ export function BookingPage() {
   const upcomingOoo = doctor.outOfOffice?.[0];
 
   return (
-    <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-8 space-y-8">
-      {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px] text-[#64748B]">
-        <Link to="/doctors" className="hover:text-[#0F172A]">
-          Physicians
+    <div className="bg-[#F7F8FA] min-h-[calc(100vh-68px)] py-8 sm:py-10">
+      <div className="max-w-[1240px] mx-auto px-5 sm:px-8 space-y-6">
+      {/* Quiet Breadcrumb */}
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-2 text-[13px] text-[#737C8C]"
+      >
+        <Link to="/doctors" className="hover:text-[#0B1F44] transition-colors">
+          Find doctors
         </Link>
-        <Icon name="ph:caret-right" size={14} />
+        <Icon name="ph:caret-right" size={14} className="text-[#94A3B8]" />
         <Link
           to={`/doctors?speciality=${encodeURIComponent(doctor.speciality)}`}
-          className="hover:text-[#0F172A]"
+          className="hover:text-[#0B1F44] transition-colors"
         >
           {doctor.speciality}
         </Link>
-        <Icon name="ph:caret-right" size={14} />
-        <span className="text-[#0F172A]">{doctor.name}</span>
+        <Icon name="ph:caret-right" size={14} className="text-[#94A3B8]" />
+        <span className="text-[#0B1F44] font-medium">{doctor.name}</span>
       </nav>
 
-      {/* Out-of-Office Notice + Covering Colleague Redirect (Cal.com OOO pattern) */}
+      {/* Out-of-Office Notice */}
       {upcomingOoo && (
-        <div className="p-4 rounded-[12px] bg-[#FEF3C7]/70 border border-[#FDE68A] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-[18px] border border-[#FDE68A] bg-[#FFFBEB] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <Icon name="ph:calendar-x" size={20} className="text-[#B45309] mt-0.5 shrink-0" />
             <div>
-              <p className="text-[14px] font-medium text-[#0F172A]">
-                Scheduled out of office ·{' '}
-                <span className="font-mono text-[13px] tabular-nums">
-                  {formatUtcDateInTz(upcomingOoo.startUtc, timeZone)} –{' '}
+              <p className="text-[14.5px] font-semibold text-[#0B1F44]">
+                Away from{' '}
+                <span className="tabular-nums">
+                  {formatUtcDateInTz(upcomingOoo.startUtc, timeZone)} to{' '}
                   {formatUtcDateInTz(upcomingOoo.endUtc, timeZone)}
                 </span>
               </p>
               {upcomingOoo.publicNote && (
-                <p className="text-[13px] text-[#475569] mt-0.5">{upcomingOoo.publicNote}</p>
+                <p className="text-[13.5px] text-[#526071] mt-0.5">{upcomingOoo.publicNote}</p>
               )}
             </div>
           </div>
           {upcomingOoo.coverDoctorId && (
             <Link
               to={`/doctors/${upcomingOoo.coverDoctorId.slug}`}
-              className="h-9 px-3.5 rounded-[8px] bg-[#FFFFFF] border border-[rgba(15,23,42,0.14)] text-[13px] font-medium text-[#102A5C] hover:bg-[#EBF1FA] inline-flex items-center gap-1.5 shrink-0"
+              className="h-9 px-4 rounded-full bg-[#FFFFFF] border border-[rgba(11,31,68,0.16)] text-[13px] font-medium text-[#0B1F44] hover:border-[#0B1F44] inline-flex items-center gap-1.5 shrink-0"
             >
-              Book with {upcomingOoo.coverDoctorId.name}
+              See {upcomingOoo.coverDoctorId.name}
               <Icon name="ph:arrow-right" size={14} />
             </Link>
           )}
         </div>
       )}
 
-      {/* Main Cal.com-style Workbench Card (3-col Picker -> 2-col Confirm transition) */}
-      <div className="bg-[#FFFFFF] border border-[rgba(15,23,42,0.1)] rounded-[16px] shadow-float overflow-hidden">
-        {selectedSlot && hold && activeType ? (
-          /* STATE 2: 2-Column Confirmation Card */
-          <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] divide-y lg:divide-y-0 lg:divide-x divide-[rgba(15,23,42,0.08)]">
-            <div className="p-6 space-y-5 bg-[#F8FAFC]">
-              <HoldCountdown
-                expiresAt={hold.expiresAt}
-                onExpire={() => {
-                  toast.warning('Your 5-minute slot hold expired. Select a time again.');
-                  setHold(null);
-                  setSelectedSlot(null);
-                }}
-              />
-
-              <div className="flex items-center gap-3">
-                <ImagePlaceholder
-                  slotId={doctor.imageSlotId}
-                  src={doctor.avatarUrl}
-                  compact
-                  className="w-12 h-14 rounded-[8px] shrink-0"
+      {/* Main Scheduling Widget */}
+      <section className="bg-[#FFFFFF] rounded-[20px] border border-[rgba(11,31,68,0.09)] shadow-float overflow-hidden">
+        <AnimatePresence mode="wait">
+          {selectedSlot && hold && activeType ? (
+            /* STATE 2: 2-Column Confirmation View */
+            <motion.div
+              key="confirm-step"
+              initial={{ opacity: 0, x: 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -14 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="grid grid-cols-1 lg:grid-cols-[380px_1fr] divide-y lg:divide-y-0 lg:divide-x divide-[rgba(11,31,68,0.08)]"
+            >
+              <div className="p-6 sm:p-9 space-y-6 bg-[#F8F9FA]">
+                <BookingHoldIsland
+                  expiresAt={hold.expiresAt}
+                  onExpire={() => {
+                    toast.warning('Your reservation hold expired. Please select a time again.');
+                    setHold(null);
+                    setSelectedSlot(null);
+                  }}
                 />
-                <div>
-                  <p className="text-[15px] font-medium text-[#0F172A]">{doctor.name}</p>
-                  <p className="text-[13px] text-[#475569]">{doctor.speciality}</p>
-                </div>
-              </div>
 
-              <div>
-                <h2 className="text-[18px] font-medium text-[#0F172A]">{activeType.title}</h2>
-                <p className="text-[13px] text-[#475569] mt-1">{activeType.description}</p>
-              </div>
-
-              <div className="space-y-2.5 pt-3 border-t border-[rgba(15,23,42,0.08)] text-[13px] text-[#0F172A]">
-                <div className="flex items-start gap-2.5">
-                  <Icon name="ph:calendar-blank" size={16} className="text-[#102A5C] mt-0.5" />
+                <div className="flex items-center gap-4">
+                  <ImagePlaceholder
+                    slotId={doctor.imageSlotId}
+                    src={doctor.avatarUrl}
+                    alt={doctor.name}
+                    compact
+                    className="w-14 h-16 rounded-[12px] shrink-0"
+                  />
                   <div>
-                    <p className="font-medium">
-                      {formatUtcDateInTz(selectedSlot.startUtc, timeZone, {
-                        weekday: 'long',
-                        month: 'long',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </p>
-                    <p className="font-mono text-[13px] text-[#475569] tabular-nums">
-                      {formatUtcTimeInTz(selectedSlot.startUtc, timeZone, hour12)} –{' '}
-                      {formatUtcTimeInTz(selectedSlot.endUtc, timeZone, hour12)}
-                    </p>
+                    <p className="text-[12px] font-medium text-[#2563EB]">{doctor.speciality}</p>
+                    <p className="text-[17px] font-semibold text-[#0B1F44]">{doctor.name}</p>
+                    <p className="text-[12.5px] text-[#737C8C]">{doctor.clinicAddress.city}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 text-[#475569]">
-                  <Icon name="ph:globe" size={16} className="text-[#64748B]" />
-                  <span>{timeZone}</span>
+
+                <div>
+                  <h2 className="text-[18px] font-semibold text-[#0B1F44]">{activeType.title}</h2>
+                  <p className="text-[13.5px] text-[#526071] mt-1 leading-6">
+                    {activeType.description}
+                  </p>
                 </div>
-                <div className="flex items-center gap-2.5 text-[#475569]">
-                  <Icon name="ph:clock" size={16} className="text-[#64748B]" />
-                  <span className="font-mono tabular-nums">{activeType.durationMinutes} min</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-[#0F172A] font-medium">
-                  <Icon name="ph:receipt" size={16} className="text-[#64748B]" />
-                  <span className="font-mono tabular-nums">
-                    {formatCurrency(activeType.price, activeType.currency)}
-                  </span>
+
+                <div className="space-y-3 pt-4 border-t border-[rgba(11,31,68,0.08)] text-[14px] text-[#0B1F44]">
+                  <div className="flex items-start gap-2.5">
+                    <Icon name="ph:calendar-blank" size={18} className="text-[#0B1F44] mt-0.5" />
+                    <div>
+                      <p className="font-medium">
+                        {formatUtcDateInTz(selectedSlot.startUtc, timeZone, {
+                          weekday: 'long',
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </p>
+                      <p className="text-[13.5px] text-[#526071] tabular-nums mt-0.5">
+                        {formatUtcTimeInTz(selectedSlot.startUtc, timeZone, hour12)} –{' '}
+                        {formatUtcTimeInTz(selectedSlot.endUtc, timeZone, hour12)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-[#526071]">
+                    <Icon name="ph:globe" size={16} className="text-[#737C8C]" />
+                    <span>{timeZone}</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-[#526071]">
+                    <Icon name="ph:clock" size={16} className="text-[#737C8C]" />
+                    <span className="tabular-nums">{activeType.durationMinutes} minutes</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-[#0B1F44] font-semibold">
+                    <Icon name="ph:receipt" size={16} className="text-[#737C8C]" />
+                    <span className="tabular-nums">
+                      {formatCurrency(activeType.price, activeType.currency)}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="p-6 space-y-5">
-              <div>
-                <h2 className="text-[18px] font-medium text-[#0F172A]">Confirm visit details</h2>
-                <p className="text-[13px] text-[#475569] mt-0.5">
-                  Booking as <span className="font-medium text-[#0F172A]">{user?.name}</span> (
-                  {user?.email})
-                </p>
-              </div>
+              <div className="p-6 sm:p-9 space-y-6">
+                <div>
+                  <h2 className="detent-display text-[32px] text-[#0B1F44]">
+                    Confirm your visit.
+                  </h2>
+                  <p className="text-[14px] text-[#526071] mt-1.5">
+                    Booking for <span className="font-medium text-[#0B1F44]">{user?.name}</span> (
+                    {user?.email})
+                  </p>
+                </div>
 
-              <div>
-                <FieldLabel htmlFor="visit-notes">Symptoms or visit notes (optional)</FieldLabel>
-                <Textarea
-                  id="visit-notes"
-                  value={patientNotes}
-                  onChange={(e) => setPatientNotes(e.target.value)}
-                  maxLength={1000}
-                  placeholder="Share symptoms, current medications, or questions to help the physician prepare."
-                />
-              </div>
+                <div>
+                  <FieldLabel htmlFor="visit-notes">Notes for your doctor (optional)</FieldLabel>
+                  <Textarea
+                    id="visit-notes"
+                    value={patientNotes}
+                    onChange={(e) => setPatientNotes(e.target.value)}
+                    maxLength={1000}
+                    placeholder="Share symptoms, current medications, or questions you want to cover."
+                  />
+                </div>
 
-              <fieldset>
-                <legend className="text-[13px] font-medium text-[#0F172A] mb-2">
-                  Payment method
-                </legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {activeType.allowPayAtClinic && (
+                <fieldset>
+                  <legend className="text-[13.5px] font-semibold text-[#0B1F44] mb-2.5">
+                    Choose how to pay
+                  </legend>
+                  <div className="detent-well p-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {activeType.allowPayAtClinic && (
+                      <label
+                        className={cn(
+                          'p-4 rounded-[12px] cursor-pointer flex items-start gap-3 transition-all border',
+                          paymentChoice === 'PAY_AT_CLINIC'
+                            ? 'bg-[#FFFFFF] border-[#2563EB]/35 shadow-[0_4px_14px_rgba(11,31,68,0.08)]'
+                            : 'bg-transparent border-transparent hover:bg-[#FFFFFF]/60',
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentChoice"
+                          value="PAY_AT_CLINIC"
+                          checked={paymentChoice === 'PAY_AT_CLINIC'}
+                          onChange={() => setPaymentChoice('PAY_AT_CLINIC')}
+                          className="mt-1 accent-[#2563EB]"
+                        />
+                        <div>
+                          <p className="text-[14px] font-semibold text-[#0B1F44]">
+                            Pay at clinic desk
+                          </p>
+                          <p className="text-[12.5px] text-[#737C8C] mt-0.5">
+                            Confirm now and pay when you arrive
+                          </p>
+                        </div>
+                      </label>
+                    )}
+
                     <label
                       className={cn(
-                        'p-3.5 rounded-[10px] border cursor-pointer flex items-start gap-3 transition-colors',
-                        paymentChoice === 'PAY_AT_CLINIC'
-                          ? 'border-[#102A5C] bg-[#EBF1FA]/50'
-                          : 'border-[rgba(15,23,42,0.12)] hover:bg-[#F5F7FA]',
+                        'p-4 rounded-[12px] cursor-pointer flex items-start gap-3 transition-all border',
+                        paymentChoice === 'STRIPE'
+                          ? 'bg-[#FFFFFF] border-[#2563EB]/35 shadow-[0_4px_14px_rgba(11,31,68,0.08)]'
+                          : 'bg-transparent border-transparent hover:bg-[#FFFFFF]/60',
                       )}
                     >
                       <input
                         type="radio"
                         name="paymentChoice"
-                        value="PAY_AT_CLINIC"
-                        checked={paymentChoice === 'PAY_AT_CLINIC'}
-                        onChange={() => setPaymentChoice('PAY_AT_CLINIC')}
-                        className="mt-1 accent-[#102A5C]"
+                        value="STRIPE"
+                        checked={paymentChoice === 'STRIPE'}
+                        onChange={() => setPaymentChoice('STRIPE')}
+                        className="mt-1 accent-[#2563EB]"
                       />
                       <div>
-                        <p className="text-[14px] font-medium text-[#0F172A]">Pay at clinic desk</p>
-                        <p className="text-[12px] text-[#475569]">
-                          Confirm slot immediately and settle on arrival
+                        <p className="text-[14px] font-semibold text-[#0B1F44]">
+                          Pay online by card
+                        </p>
+                        <p className="text-[12.5px] text-[#737C8C] mt-0.5">
+                          Secure checkout with instant receipt
                         </p>
                       </div>
                     </label>
-                  )}
-
-                  <label
-                    className={cn(
-                      'p-3.5 rounded-[10px] border cursor-pointer flex items-start gap-3 transition-colors',
-                      paymentChoice === 'STRIPE'
-                        ? 'border-[#102A5C] bg-[#EBF1FA]/50'
-                        : 'border-[rgba(15,23,42,0.12)] hover:bg-[#F5F7FA]',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentChoice"
-                      value="STRIPE"
-                      checked={paymentChoice === 'STRIPE'}
-                      onChange={() => setPaymentChoice('STRIPE')}
-                      className="mt-1 accent-[#102A5C]"
-                    />
-                    <div>
-                      <p className="text-[14px] font-medium text-[#0F172A]">Pay online (Stripe)</p>
-                      <p className="text-[12px] text-[#475569]">
-                        Verified checkout session with instant receipt
-                      </p>
-                    </div>
-                  </label>
-                </div>
-              </fieldset>
-
-              <p className="text-[12px] text-[#64748B]">
-                Free rescheduling available up to{' '}
-                <span className="font-mono tabular-nums">
-                  {activeType.minimumRescheduleNoticeMinutes} minutes
-                </span>{' '}
-                before your appointment start time.
-              </p>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[rgba(15,23,42,0.08)]">
-                <Button variant="ghost" onClick={() => void releaseHold()}>
-                  Back
-                </Button>
-                <Button
-                  size="lg"
-                  disabled={confirmMutation.isPending}
-                  onClick={() => confirmMutation.mutate()}
-                >
-                  {confirmMutation.isPending
-                    ? 'Confirming...'
-                    : paymentChoice === 'STRIPE'
-                      ? `Continue to payment · ${formatCurrency(activeType.price)}`
-                      : `Confirm appointment · ${formatCurrency(activeType.price)}`}
-                </Button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* STATE 1: 3-Column Cal.com Picker */
-          <div className="grid grid-cols-1 lg:grid-cols-[310px_1fr_250px] divide-y lg:divide-y-0 lg:divide-x divide-[rgba(15,23,42,0.08)]">
-            {/* Column 1: Physician Profile & Consultation Type Selector */}
-            <div className="p-6 space-y-5">
-              <div className="flex items-start gap-3.5">
-                <ImagePlaceholder
-                  slotId={doctor.imageSlotId}
-                  src={doctor.avatarUrl}
-                  alt={doctor.name}
-                  compact
-                  className="w-14 h-16 rounded-[10px] shrink-0"
-                />
-                <div className="min-w-0">
-                  <Badge tone={doctor.acceptingBookings ? 'open' : 'neutral'} dot>
-                    {doctor.acceptingBookings ? 'Accepting bookings' : 'Paused'}
-                  </Badge>
-                  <h1 className="text-[18px] font-medium text-[#0F172A] mt-1">{doctor.name}</h1>
-                  <p className="text-[13px] text-[#102A5C] font-medium">{doctor.speciality}</p>
-                  <p className="text-[12px] text-[#64748B]">{doctor.degree}</p>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-[12px] font-medium text-[#475569] mb-2">Consultation type</p>
-                <div className="space-y-2">
-                  {activeTypes.map((ct) => {
-                    const active = ct._id === activeType?._id;
-                    return (
-                      <button
-                        key={ct._id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedTypeId(ct._id);
-                          setSelectedDate(null);
-                        }}
-                        className={cn(
-                          'w-full text-left p-3 rounded-[10px] border transition-colors cursor-pointer',
-                          active
-                            ? 'bg-[#EBF1FA]/70 border-[#102A5C]'
-                            : 'bg-[#FFFFFF] border-[rgba(15,23,42,0.1)] hover:bg-[#F5F7FA]',
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[14px] font-medium text-[#0F172A]">{ct.title}</span>
-                          <span className="font-mono text-[13px] font-medium text-[#102A5C] tabular-nums">
-                            {formatCurrency(ct.price, ct.currency)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2.5 mt-1 text-[12px] text-[#64748B]">
-                          <span className="font-mono tabular-nums">{ct.durationMinutes} min</span>
-                          <span>·</span>
-                          <span>{ct.visitMode === 'ONLINE' ? 'Online' : 'In-clinic'}</span>
-                          {ct.requiresConfirmation && (
-                            <>
-                              <span>·</span>
-                              <span>Requires approval</span>
-                            </>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {activeType && (
-                <div className="space-y-2 pt-3 border-t border-[rgba(15,23,42,0.08)] text-[13px] text-[#475569]">
-                  <div className="flex items-center gap-2">
-                    <Icon name="ph:map-pin" size={16} className="text-[#64748B]" />
-                    <span>
-                      {doctor.clinicAddress.line1}, {doctor.clinicAddress.city}
-                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Icon name="ph:shield-check" size={16} className="text-[#64748B]" />
-                    <span>
-                      {activeType.minimumBookingNoticeMinutes}m advance notice ·{' '}
-                      {activeType.afterBufferMinutes}m charting buffer
-                    </span>
-                  </div>
-                  <TimezoneSelect value={timeZone} onChange={setTimeZone} />
-                </div>
-              )}
-            </div>
+                </fieldset>
 
-            {/* Column 2: Month Grid */}
-            <div className="p-6">
-              {!doctor.acceptingBookings ? (
-                <div className="h-full flex flex-col items-center justify-center text-center py-12">
-                  <Icon name="ph:pause-circle" size={24} className="text-[#64748B] mb-2" />
-                  <p className="text-[15px] font-medium text-[#0F172A]">
-                    Bookings temporarily paused
-                  </p>
-                  <p className="text-[13px] text-[#475569] mt-1 max-w-[280px]">
-                    This physician is not currently accepting new online appointments.
-                  </p>
-                </div>
-              ) : (
-                <MiniCalendar
-                  year={year}
-                  monthIndex={monthIndex}
-                  selectedDate={effectiveDate}
-                  availableDates={availableDates}
-                  todayDate={todayIso}
-                  loading={slotsLoading}
-                  onSelectDate={setSelectedDate}
-                  onChangeMonth={(y, m) => {
-                    setYear(y);
-                    setMonthIndex(m);
-                  }}
-                />
-              )}
-            </div>
-
-            {/* Column 3: Scrollable Time Slots */}
-            <div className="p-6 flex flex-col">
-              <div className="flex items-center justify-between gap-2 mb-4">
-                <p className="text-[14px] font-medium text-[#0F172A] font-mono tabular-nums">
-                  {effectiveDate ?? 'No open day'}
+                <p className="text-[13px] text-[#737C8C]">
+                  Free rescheduling up to{' '}
+                  <span className="font-medium text-[#0B1F44] tabular-nums">
+                    {activeType.minimumRescheduleNoticeMinutes} minutes
+                  </span>{' '}
+                  before your appointment.
                 </p>
-                <div className="flex items-center bg-[#ECEFF4] p-0.5 rounded-[6px] text-[11px] font-mono">
-                  <button
-                    type="button"
-                    onClick={() => setHour12(true)}
-                    className={cn(
-                      'px-2 py-0.5 rounded-[4px] cursor-pointer',
-                      hour12 ? 'bg-[#FFFFFF] text-[#0F172A] shadow-card' : 'text-[#64748B]',
-                    )}
+
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-[rgba(11,31,68,0.08)]">
+                  <Button variant="ghost" className="rounded-full" onClick={() => void releaseHold()}>
+                    Choose another time
+                  </Button>
+                  <Button
+                    size="lg"
+                    className="rounded-full px-6"
+                    disabled={confirmMutation.isPending}
+                    onClick={() => confirmMutation.mutate()}
                   >
-                    12h
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHour12(false)}
-                    className={cn(
-                      'px-2 py-0.5 rounded-[4px] cursor-pointer',
-                      !hour12 ? 'bg-[#FFFFFF] text-[#0F172A] shadow-card' : 'text-[#64748B]',
-                    )}
-                  >
-                    24h
-                  </button>
+                    {confirmMutation.isPending
+                      ? 'Confirming...'
+                      : paymentChoice === 'STRIPE'
+                        ? `Continue to payment (${formatCurrency(activeType.price)})`
+                        : `Confirm visit (${formatCurrency(activeType.price)})`}
+                  </Button>
                 </div>
               </div>
-
-              <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-                {slotsLoading ? (
-                  Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)
-                ) : daySlots.length === 0 ? (
-                  <p className="text-[13px] text-[#64748B] py-10 text-center">
-                    No open slots for this date. Choose a highlighted day on the calendar.
-                  </p>
-                ) : (
-                  daySlots.map((slot) => (
-                    <button
-                      key={slot.startUtc}
-                      type="button"
-                      disabled={holdMutation.isPending}
-                      onClick={() => handleSelectSlot(slot)}
-                      className="w-full h-10 px-3 rounded-[8px] border border-[rgba(15,23,42,0.14)] bg-[#FFFFFF] hover:border-[#102A5C] hover:bg-[#EBF1FA] text-[13px] font-mono tabular-nums text-[#0F172A] flex items-center justify-between transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#15803D]" />
-                        {formatUtcTimeInTz(slot.startUtc, timeZone, hour12)}
+            </motion.div>
+          ) : (
+            /* STATE 1: Detent-Crafted 3-Column Scheduling Layout */
+            <motion.div
+              key="picker-step"
+              initial={{ opacity: 0, x: -14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 14 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="grid grid-cols-1 lg:grid-cols-[360px_1fr_280px] divide-y lg:divide-y-0 lg:divide-x divide-[rgba(11,31,68,0.08)]"
+            >
+              {/* Column 1: Refined Physician Profile & Recessed Visit Type Detent Selector */}
+              <div className="p-6 sm:p-8 space-y-6">
+                <div className="flex items-start gap-4">
+                  <ImagePlaceholder
+                    slotId={doctor.imageSlotId}
+                    src={doctor.avatarUrl}
+                    alt={doctor.name}
+                    compact
+                    className="w-16 h-20 rounded-[14px] shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] font-medium text-[#2563EB]">
+                      {doctor.speciality}
+                    </p>
+                    <h1 className="text-[21px] font-semibold text-[#0B1F44] tracking-[-0.025em] leading-snug mt-0.5">
+                      {doctor.name}
+                    </h1>
+                    <p className="text-[12.5px] text-[#737C8C] mt-0.5 leading-5">{doctor.degree}</p>
+                    <p className="inline-flex items-center gap-1.5 text-[12px] text-[#526071] mt-2">
+                      <span
+                        className={cn(
+                          'w-1.5 h-1.5 rounded-full',
+                          doctor.acceptingBookings ? 'bg-[#15803D]' : 'bg-[#94A3B8]',
+                        )}
+                      />
+                      <span>
+                        {doctor.acceptingBookings
+                          ? 'Available for new visits'
+                          : 'Temporarily paused'}
                       </span>
-                      <span className="text-[11px] font-sans text-[#64748B]">Select</span>
-                    </button>
-                  ))
+                    </p>
+                  </div>
+                </div>
+
+                {/* Recessed Detent Tray for Visit Types — zero boxy pills inside cards */}
+                <div>
+                  <p className="text-[12.5px] font-medium text-[#737C8C] mb-2.5">Visit type</p>
+                  <div className="detent-well p-1.5 space-y-1.5">
+                    {activeTypes.map((ct) => {
+                      const active = ct._id === activeType?._id;
+                      return (
+                        <button
+                          key={ct._id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedTypeId(ct._id);
+                            setSelectedDate(null);
+                          }}
+                          className={cn(
+                            'w-full text-left px-4 py-3.5 rounded-[12px] border transition-all cursor-pointer',
+                            active
+                              ? 'bg-[#FFFFFF] border-[#2563EB]/30 shadow-[0_4px_14px_rgba(11,31,68,0.07)]'
+                              : 'bg-transparent border-transparent hover:bg-[#FFFFFF]/70',
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#0B1F44]">
+                              <span
+                                className={cn(
+                                  'w-2 h-2 rounded-full transition-colors shrink-0',
+                                  active ? 'bg-[#2563EB]' : 'bg-[#CBD5E1]',
+                                )}
+                              />
+                              <span>{ct.title}</span>
+                            </span>
+                            <span className="text-[14.5px] font-semibold text-[#0B1F44] tabular-nums">
+                              {formatCurrency(ct.price, ct.currency)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3 mt-1.5 pl-4 text-[12.5px] text-[#737C8C]">
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Icon name="ph:clock" size={14} />
+                              {ct.durationMinutes} min
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[#526071]">
+                              <Icon
+                                name={ct.visitMode === 'ONLINE' ? 'ph:video-camera' : 'ph:hospital'}
+                                size={14}
+                              />
+                              {ct.visitMode === 'ONLINE' ? 'Video visit' : 'In-clinic'}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {activeType && (
+                  <div className="space-y-2.5 pt-4 border-t border-[rgba(11,31,68,0.07)] text-[13px] text-[#526071]">
+                    <div className="flex items-center gap-2">
+                      <Icon name="ph:map-pin" size={16} className="text-[#737C8C] shrink-0" />
+                      <span>
+                        {doctor.clinicAddress.line1}, {doctor.clinicAddress.city}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Icon name="ph:shield-check" size={16} className="text-[#737C8C] shrink-0" />
+                      <span className="tabular-nums">
+                        Book at least {activeType.minimumBookingNoticeMinutes} minutes ahead
+                      </span>
+                    </div>
+                    <TimezoneSelect value={timeZone} onChange={setTimeZone} />
+                  </div>
                 )}
               </div>
-            </div>
-          </div>
-        )}
-      </div>
 
-      {/* Physician Bio & Verified Patient Reviews */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <Card className="lg:col-span-5 p-6 space-y-4">
-          <h2 className="text-[16px] font-medium text-[#0F172A]">About {doctor.name}</h2>
-          <p className="text-[14px] text-[#475569] leading-6">{doctor.about}</p>
-          <div className="pt-3 border-t border-[rgba(15,23,42,0.08)] space-y-2 text-[13px] text-[#475569]">
+              {/* Column 2: Month Calendar */}
+              <div className="p-6 sm:p-8 flex items-start justify-center">
+                {!doctor.acceptingBookings ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center py-12">
+                    <Icon name="ph:pause-circle" size={24} className="text-[#737C8C] mb-2" />
+                    <p className="text-[16px] font-semibold text-[#0B1F44]">Appointments paused</p>
+                    <p className="text-[13.5px] text-[#526071] mt-1 max-w-[280px]">
+                      This physician is not currently accepting new online bookings.
+                    </p>
+                  </div>
+                ) : (
+                  <MiniCalendar
+                    year={year}
+                    monthIndex={monthIndex}
+                    selectedDate={effectiveDate}
+                    availableDates={availableDates}
+                    todayDate={todayIso}
+                    loading={slotsLoading}
+                    onSelectDate={setSelectedDate}
+                    onChangeMonth={(y, m) => {
+                      setYear(y);
+                      setMonthIndex(m);
+                    }}
+                  />
+                )}
+              </div>
+
+              {/* Column 3: Available Day Switcher + Tactile Time Slots */}
+              <div className="p-6 sm:p-8 flex flex-col bg-[#FAFBFD]">
+                <div className="flex items-center justify-between gap-2 mb-3.5">
+                  <p className="text-[15px] font-semibold text-[#0B1F44]">
+                    {formatReadableDay(effectiveDate)}
+                  </p>
+                  <div className="flex items-center bg-[#ECEFF4] p-0.5 rounded-full text-[11.5px] font-medium">
+                    <button
+                      type="button"
+                      onClick={() => setHour12(true)}
+                      className={cn(
+                        'px-2.5 py-0.5 rounded-full cursor-pointer transition-colors',
+                        hour12 ? 'bg-[#FFFFFF] text-[#0B1F44] shadow-card' : 'text-[#737C8C]',
+                      )}
+                    >
+                      12h
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHour12(false)}
+                      className={cn(
+                        'px-2.5 py-0.5 rounded-full cursor-pointer transition-colors',
+                        !hour12 ? 'bg-[#FFFFFF] text-[#0B1F44] shadow-card' : 'text-[#737C8C]',
+                      )}
+                    >
+                      24h
+                    </button>
+                  </div>
+                </div>
+
+                {quickDays.length > 1 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3">
+                    {quickDays.map((iso) => {
+                      const active = iso === effectiveDate;
+                      const dayNum = iso.slice(8, 10);
+                      return (
+                        <button
+                          key={iso}
+                          type="button"
+                          onClick={() => setSelectedDate(iso)}
+                          className={cn(
+                            'px-2.5 py-1.5 rounded-[9px] text-[12px] font-medium shrink-0 cursor-pointer transition-colors tabular-nums',
+                            active
+                              ? 'bg-[#0B1F44] text-white'
+                              : 'bg-[#FFFFFF] border border-[rgba(11,31,68,0.08)] text-[#526071] hover:border-[#0B1F44] hover:text-[#0B1F44]',
+                          )}
+                        >
+                          {dayNum}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                  {slotsLoading ? (
+                    Array.from({ length: 6 }).map((_, i) => (
+                      <Skeleton key={i} className="h-10 w-full" />
+                    ))
+                  ) : daySlots.length === 0 ? (
+                    <p className="text-[13.5px] text-[#737C8C] py-10 text-center">
+                      No open times on this date. Pick a highlighted day on the calendar.
+                    </p>
+                  ) : (
+                    daySlots.map((slot) => (
+                      <button
+                        key={slot.startUtc}
+                        type="button"
+                        disabled={holdMutation.isPending}
+                        onClick={() => handleSelectSlot(slot)}
+                        className="group w-full h-10 px-3.5 rounded-[11px] border border-[rgba(11,31,68,0.12)] bg-[#FFFFFF] hover:border-[#2563EB] hover:bg-[#EFF6FF]/60 text-[13.5px] font-medium tabular-nums text-[#0B1F44] flex items-center justify-between transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        <span>{formatUtcTimeInTz(slot.startUtc, timeZone, hour12)}</span>
+                        <span className="text-[12px] text-[#737C8C] group-hover:text-[#2563EB] transition-colors">
+                          Select
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
+
+      {/* Physician Bio & Patient Reviews */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-5 bg-[#FFFFFF] rounded-[20px] border border-[rgba(11,31,68,0.08)] p-6 sm:p-8 space-y-4">
+          <h2 className="text-[18px] font-semibold text-[#0B1F44] tracking-[-0.015em]">
+            About {doctor.name}
+          </h2>
+          <p className="text-[14.5px] text-[#526071] leading-7">{doctor.about}</p>
+          <div className="pt-4 border-t border-[rgba(11,31,68,0.07)] space-y-2.5 text-[13.5px] text-[#526071]">
             <p>
-              <span className="text-[#64748B]">Experience:</span>{' '}
-              <span className="font-mono text-[#0F172A] tabular-nums">
+              <span className="text-[#737C8C]">Experience: </span>
+              <span className="font-medium text-[#0B1F44] tabular-nums">
                 {doctor.experienceYears} years
               </span>
             </p>
             <p>
-              <span className="text-[#64748B]">Languages:</span>{' '}
-              <span className="text-[#0F172A]">{doctor.languages.join(', ')}</span>
+              <span className="text-[#737C8C]">Languages: </span>
+              <span className="font-medium text-[#0B1F44]">{doctor.languages.join(', ')}</span>
             </p>
             <p>
-              <span className="text-[#64748B]">Clinic timezone:</span>{' '}
-              <span className="font-mono text-[#0F172A]">{doctor.timeZone}</span>
+              <span className="text-[#737C8C]">Clinic timezone: </span>
+              <span className="font-medium text-[#0B1F44]">{doctor.timeZone}</span>
             </p>
           </div>
-        </Card>
+        </div>
 
-        <Card className="lg:col-span-7 p-6">
-          <div className="flex items-center justify-between mb-4">
+        <div className="lg:col-span-7 bg-[#FFFFFF] rounded-[20px] border border-[rgba(11,31,68,0.08)] p-6 sm:p-8">
+          <div className="flex items-center justify-between mb-5">
             <div>
-              <h2 className="text-[16px] font-medium text-[#0F172A]">Verified patient reviews</h2>
-              <p className="text-[12px] text-[#64748B]">
-                Reviews can only be submitted after a completed appointment
+              <h2 className="text-[18px] font-semibold text-[#0B1F44] tracking-[-0.015em]">
+                Patient reviews
+              </h2>
+              <p className="text-[13px] text-[#737C8C] mt-0.5">
+                Submitted after completed visits
               </p>
             </div>
             {doctor.ratingCount > 0 && (
               <div className="text-right">
-                <p className="font-mono text-[20px] font-medium text-[#0F172A] tabular-nums leading-none">
+                <p className="text-[26px] font-semibold text-[#0B1F44] tabular-nums leading-none">
                   {doctor.ratingAvg.toFixed(1)}
                 </p>
-                <p className="text-[11px] text-[#64748B] mt-0.5">
+                <p className="text-[12px] text-[#737C8C] mt-1 tabular-nums">
                   {doctor.ratingCount} {doctor.ratingCount === 1 ? 'review' : 'reviews'}
                 </p>
               </div>
@@ -696,34 +764,35 @@ export function BookingPage() {
           </div>
 
           {(reviewsData?.items.length ?? 0) === 0 ? (
-            <p className="text-[14px] text-[#64748B] py-6">
-              No verified reviews published yet for this physician.
+            <p className="text-[14px] text-[#737C8C] py-6">
+              No verified patient reviews published yet for this physician.
             </p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {reviewsData!.items.map((rev) => (
                 <div
                   key={rev._id}
-                  className="p-4 rounded-[10px] bg-[#F5F7FA] border border-[rgba(15,23,42,0.07)]"
+                  className="p-4 rounded-[14px] bg-[#F7F8FA] border border-[rgba(11,31,68,0.06)]"
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-[14px] font-medium text-[#0F172A]">
+                    <span className="text-[14px] font-semibold text-[#0B1F44]">
                       {rev.patientName}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-mono text-[12px] text-[#102A5C] tabular-nums">
+                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#2563EB] tabular-nums">
                       <Icon name="ph:star-fill" size={14} />
                       {rev.rating}.0
                     </span>
                   </div>
-                  <p className="text-[13px] text-[#475569] leading-5">{rev.comment}</p>
-                  <p className="font-mono text-[11px] text-[#64748B] mt-2 tabular-nums">
+                  <p className="text-[14px] text-[#526071] leading-6">{rev.comment}</p>
+                  <p className="text-[12px] text-[#737C8C] mt-2 tabular-nums">
                     {formatUtcDateInTz(rev.createdAt, timeZone)}
                   </p>
                 </div>
               ))}
             </div>
           )}
-        </Card>
+        </div>
+      </section>
       </div>
     </div>
   );

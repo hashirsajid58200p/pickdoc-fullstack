@@ -1,73 +1,98 @@
 import { Link } from 'react-router-dom';
-import { Card } from '@/components/ui/Badge';
+import { BlurFade } from '@/components/motion/BlurFade';
 import { Icon } from '@/components/ui/Icon';
 import { ImagePlaceholder } from '@/components/ui/ImagePlaceholder';
 import { BRAND } from '@/config/brand.config';
 
-const ARCHITECTURE_PILLARS = [
+const CARE_COMMITMENTS = [
   {
-    step: '01',
-    title: 'IANA timezone & DST slot resolution',
-    body: 'Physician hours are stored in local clinic schedules and projected into exact UTC instants with Daylight Saving Time awareness before rendering in the patient’s timezone.',
+    icon: 'ph:shield-check' as const,
+    title: 'Verified specialists',
+    body: 'Every physician profile lists board credentials, clinical focus, spoken languages, and patient reviews from completed visits.',
   },
   {
-    step: '02',
-    title: '5-minute holds & atomic lock',
-    body: 'Selecting a slot creates a TTL-indexed temporary reservation and enforces a partial unique constraint on active bookings so concurrent checkouts never collide.',
+    icon: 'ph:calendar-check' as const,
+    title: 'Real-time open appointments',
+    body: 'Availability reflects each doctor’s live clinic hours in your local timezone, so the time you select is genuinely yours.',
   },
   {
-    step: '03',
-    title: 'Server-verified Stripe checkout',
-    body: 'Payment state transitions happen strictly through signed Stripe webhooks and server-side session verification, preventing client-side tampering.',
+    icon: 'ph:video-camera' as const,
+    title: 'In-clinic and video care',
+    body: 'Book an in-person consultation or open a private browser video room directly from your patient dashboard.',
   },
   {
-    step: '04',
-    title: 'Append-only compliance audit trail',
-    body: 'Every creation, reschedule, payment confirmation, no-show, and cancellation writes an immutable audit event inspectable by participants and clinic admins.',
+    icon: 'ph:file-text' as const,
+    title: 'Prescriptions and records together',
+    body: 'Download signed PDF prescriptions and keep your lab reports privately organized before and after every visit.',
   },
 ];
 
 export function AboutPage() {
   return (
-    <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-10 space-y-12">
-      <div className="rounded-[20px] bg-[#0B1F44] text-white p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-float">
-        <div className="lg:col-span-7 space-y-4">
-          <span className="font-mono text-[12px] text-[#BFDBFE] bg-white/10 px-2.5 py-1 rounded-[6px] inline-block">
-            How scheduling works
-          </span>
-          <h1 className="text-[32px] sm:text-[42px] font-semibold tracking-[-0.025em] leading-[1.1]">
-            Clinical scheduling engineered for zero double-bookings
-          </h1>
-          <p className="text-[15px] text-white/75 leading-7 max-w-[540px]">
-            {BRAND.name} connects outpatient clinics and patients through real weekly physician
-            schedules, date-specific overrides, charting buffers, and covering-colleague handoffs.
-          </p>
-          <div className="pt-2">
-            <Link
-              to="/doctors"
-              className="h-10 px-5 rounded-[10px] bg-white text-[#0B1F44] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#E8F0FC] transition-colors"
-            >
-              Browse specialists
-              <Icon name="ph:arrow-right" size={16} />
-            </Link>
+    <div className="bg-[#FFFFFF]">
+      {/* Full-bleed Story Band */}
+      <section className="bg-[#FFFFFF] py-16 sm:py-24">
+        <div className="max-w-[1240px] mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <BlurFade inView={false} className="lg:col-span-7 space-y-5">
+            <h1 className="detent-display text-[40px] sm:text-[56px] text-[#0B1F44]">
+              Calm, reliable care.
+              <br />
+              <span className="text-[#737C8C]">Built around patients.</span>
+            </h1>
+            <p className="text-[16px] text-[#526071] leading-7 max-w-[480px]">
+              {BRAND.name} brings live clinic schedules, video visits, and digital prescriptions
+              into one simple experience.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-3">
+              <Link
+                to="/doctors"
+                className="h-11 px-6 rounded-full bg-[#0B1F44] hover:bg-[#132E5E] text-white text-[14px] font-medium inline-flex items-center gap-2 shadow-[0_1px_2px_rgba(11,31,68,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] transition-all"
+              >
+                <span>Find a specialist</span>
+                <Icon name="ph:arrow-right" size={16} />
+              </Link>
+              <Link
+                to="/contact"
+                className="h-11 px-6 rounded-full bg-[#FFFFFF] border border-[rgba(11,31,68,0.16)] hover:border-[#0B1F44] text-[#0B1F44] text-[14px] font-medium inline-flex items-center transition-colors"
+              >
+                Contact support
+              </Link>
+            </div>
+          </BlurFade>
+
+          <BlurFade inView={false} delay={0.08} className="lg:col-span-5">
+            <ImagePlaceholder slotId="about-facility" className="rounded-[20px] w-full" />
+          </BlurFade>
+        </div>
+      </section>
+
+      {/* Full-bleed Care Commitments Band */}
+      <section className="bg-[#F7F8FA] border-t border-[rgba(11,31,68,0.06)] py-16 sm:py-24">
+        <div className="max-w-[1240px] mx-auto px-5 sm:px-8">
+          <BlurFade className="max-w-[580px] mb-12">
+            <h2 className="detent-display text-[36px] sm:text-[48px] text-[#0B1F44]">
+              What to expect.
+              <br />
+              <span className="text-[#737C8C]">On every single visit.</span>
+            </h2>
+          </BlurFade>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {CARE_COMMITMENTS.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-[18px] bg-[#FFFFFF] border border-[rgba(11,31,68,0.08)] p-7 space-y-3"
+              >
+                <Icon name={item.icon} size={24} className="text-[#2563EB]" />
+                <h3 className="text-[19px] font-semibold text-[#0B1F44] tracking-[-0.02em]">
+                  {item.title}
+                </h3>
+                <p className="text-[14.5px] text-[#526071] leading-7">{item.body}</p>
+              </div>
+            ))}
           </div>
         </div>
-        <div className="lg:col-span-5">
-          <ImagePlaceholder slotId="about-facility" className="rounded-[12px] w-full" />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {ARCHITECTURE_PILLARS.map((item) => (
-          <Card key={item.step} className="p-6 space-y-2.5">
-            <span className="font-mono text-[12px] font-medium text-[#0B1F44] bg-[#E8F0FC] px-2 py-0.5 rounded-[5px] inline-block">
-              {item.step}
-            </span>
-            <h2 className="text-[17px] font-medium text-[#0A1931]">{item.title}</h2>
-            <p className="text-[14px] text-[#475569] leading-6">{item.body}</p>
-          </Card>
-        ))}
-      </div>
+      </section>
     </div>
   );
 }

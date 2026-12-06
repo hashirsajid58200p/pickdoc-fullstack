@@ -1,22 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #F7F9FC;
+  --color-canvas: #FFFFFF;
+  --color-tint: #F7F8FA;
   --color-surface: #FFFFFF;
-  --color-subtle: #EDF2F8;
-  --color-ink-primary: #0A1931;
+  --color-subtle: #EEF2F7;
+  --color-ink-primary: #0B1F44;
   --color-ink-secondary: #475569;
-  --color-ink-muted: #64748B;
+  --color-ink-muted: #737C8C;
   --color-navy-950: #07152E;
   --color-navy-900: #0B1F44;
-  --color-navy-800: #102A5C;
+  --color-navy-800: #132E5E;
   --color-navy-700: #1A3B7A;
-  --color-navy-100: #E8F0FC;
-  --color-navy-50: #F4F7FC;
-  --color-focus: #1D4ED8;
+  --color-accent-blue: #2563EB;
+  --color-navy-100: #EEF2F7;
+  --color-navy-50: #F7F8FA;
+  --color-focus: #2563EB;
   --color-semantic-open: #15803D;
   --color-semantic-open-bg: #ECFDF3;
   --color-semantic-pending: #B45309;
@@ -29,22 +32,65 @@
 
 :root {
   color-scheme: light;
-  --border-hairline: rgba(11, 31, 68, 0.09);
-  --border-strong: rgba(11, 31, 68, 0.18);
-  --shadow-card: 0 1px 2px rgba(11, 31, 68, 0.04), 0 1px 3px rgba(11, 31, 68, 0.03);
-  --shadow-float: 0 12px 32px rgba(11, 31, 68, 0.07), 0 2px 6px rgba(11, 31, 68, 0.04);
+  --border-hairline: rgba(11, 31, 68, 0.08);
+  --border-strong: rgba(11, 31, 68, 0.16);
+  --shadow-card: 0 1px 2px rgba(11, 31, 68, 0.04), 0 1px 3px rgba(11, 31, 68, 0.025);
+  --shadow-float: 0 16px 40px rgba(11, 31, 68, 0.07), 0 2px 8px rgba(11, 31, 68, 0.04);
+  --shadow-detent: 0 1px 2px rgba(11, 31, 68, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 @layer base {
   html,
   body {
-    font-family: "Plus Jakarta Sans", "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-    background-color: #F7F9FC;
-    color: #0A1931;
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background-color: #FFFFFF;
+    color: #0B1F44;
     margin: 0;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Hide native page scrollbar — replaced globally by CustomScrollbar overlay */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  /* Custom sleek hairline scrollbar for all inner scrollable containers (slots, dropdowns, tables) */
+  @supports not selector(::-webkit-scrollbar) {
+    :not(html):not(body) {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(11, 31, 68, 0.22) transparent;
+    }
+  }
+
+  :not(html):not(body)::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  :not(html):not(body)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  :not(html):not(body)::-webkit-scrollbar-thumb {
+    background-color: rgba(11, 31, 68, 0.22);
+    border-radius: 9999px;
+  }
+
+  :not(html):not(body)::-webkit-scrollbar-thumb:hover {
+    background-color: #2563EB;
+  }
+
+  :not(html):not(body)::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   button,
@@ -55,7 +101,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #1D4ED8;
+    outline: 2px solid #2563EB;
     outline-offset: 2px;
   }
 
@@ -64,6 +110,27 @@
   select:user-invalid {
     border-color: #B91C1C;
   }
+}
+
+/* Tactile recessed tray strictly for small interactive control groups */
+.detent-well {
+  background-color: #F3F5F8;
+  border: 1px solid rgba(11, 31, 68, 0.07);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 2px rgba(11, 31, 68, 0.04);
+}
+
+.detent-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.048em;
+  line-height: 1.03;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.045em;
 }
 
 .tabular-nums {
@@ -78,13 +145,22 @@
   box-shadow: var(--shadow-float);
 }
 
-/* Subtle architectural grid on hero canvas (zero blobs/glows) */
-.clinical-grid-bg {
-  background-image: radial-gradient(rgba(11, 31, 68, 0.08) 1px, transparent 1px);
-  background-size: 24px 24px;
+.clinical-caret {
+  caret-color: #2563EB;
 }
 
-/* Modern Web Guidance: Responsive @container stacked table for narrow viewports */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Responsive @container stacked table for narrow viewports */
 .responsive-table-shell {
   container-type: inline-size;
   overflow-x: auto;
@@ -101,7 +177,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background-color: #F8FAFC;
+  background-color: #F7F8FA;
 }
 
 @container (width < 640px) {
@@ -121,7 +197,7 @@
   .responsive-table-shell[data-stack-mobile="true"] tbody tr {
     margin-block-end: 0.75rem;
     border: 1px solid var(--border-hairline);
-    border-radius: 12px;
+    border-radius: 14px;
     background: #FFFFFF;
     padding: 0.75rem 1rem;
   }
@@ -142,7 +218,7 @@
   .responsive-table-shell[data-stack-mobile="true"] tbody td::before {
     content: attr(data-label);
     font-size: 0.75rem;
-    color: #64748B;
+    color: #737C8C;
     font-weight: 400;
     flex-shrink: 0;
   }

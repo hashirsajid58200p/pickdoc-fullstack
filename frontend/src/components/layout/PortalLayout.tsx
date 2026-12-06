@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BrandMark } from '@/components/layout/BrandMark';
+import { NotificationCenter } from '@/components/layout/NotificationCenter';
+import { triggerCommandPalette } from '@/components/motion/CommandPalette';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -27,9 +29,26 @@ export function PortalLayout({
     <div className="flex flex-col h-full">
       <div className="h-14 px-4 flex items-center justify-between border-b border-[rgba(15,23,42,0.08)]">
         <BrandMark to="/" />
-        <span className="font-mono text-[11px] text-[#64748B] px-1.5 py-0.5 rounded bg-[#ECEFF4]">
-          {portalLabel}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <NotificationCenter />
+          <span className="font-mono text-[11px] text-[#64748B] px-1.5 py-0.5 rounded bg-[#ECEFF4]">
+            {portalLabel}
+          </span>
+        </div>
+      </div>
+
+      <div className="px-3 pt-3">
+        <button
+          type="button"
+          onClick={triggerCommandPalette}
+          className="w-full h-9 px-3 rounded-[8px] border border-[rgba(15,23,42,0.1)] bg-[#F7F8FA] hover:bg-[#ECEFF4] text-[12.5px] text-[#64748B] flex items-center justify-between transition-colors cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Icon name="ph:magnifying-glass" size={14} />
+            Quick jump...
+          </span>
+          <span className="font-mono text-[11px]">⌘K</span>
+        </button>
       </div>
 
       <nav aria-label={`${portalLabel} navigation`} className="flex-1 p-3 space-y-0.5 overflow-y-auto">

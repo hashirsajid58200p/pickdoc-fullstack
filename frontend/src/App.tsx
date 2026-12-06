@@ -3,6 +3,8 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { PortalLayout, type PortalNavItem } from '@/components/layout/PortalLayout';
 import { PublicLayout } from '@/components/layout/PublicLayout';
+import { CommandPalette } from '@/components/motion/CommandPalette';
+import { CustomScrollbar } from '@/components/motion/CustomScrollbar';
 import { AdminAddDoctorPage } from '@/features/admin-portal/AdminAddDoctorPage';
 import { AdminAppointmentsPage } from '@/features/admin-portal/AdminAppointmentsPage';
 import { AdminAuditLogPage } from '@/features/admin-portal/AdminAuditLogPage';
@@ -19,13 +21,17 @@ import { DoctorAvailabilityPage } from '@/features/doctor-portal/DoctorAvailabil
 import { DoctorConsultationTypesPage } from '@/features/doctor-portal/DoctorConsultationTypesPage';
 import { DoctorDashboardPage } from '@/features/doctor-portal/DoctorDashboardPage';
 import { DoctorOutOfOfficePage } from '@/features/doctor-portal/DoctorOutOfOfficePage';
+import { DoctorPrescriptionsPage } from '@/features/doctor-portal/DoctorPrescriptionsPage';
 import { DoctorProfilePage } from '@/features/doctor-portal/DoctorProfilePage';
 import { DoctorsDirectoryPage } from '@/features/doctors/DoctorsDirectoryPage';
+import { PatientRecordsPage } from '@/features/clinical/PatientRecordsPage';
+import { PrescriptionVerifyPage } from '@/features/clinical/PrescriptionVerifyPage';
 import { AboutPage } from '@/features/landing/AboutPage';
 import { ContactPage } from '@/features/landing/ContactPage';
 import { HomePage } from '@/features/landing/HomePage';
 import { PatientAppointmentsPage } from '@/features/patient/PatientAppointmentsPage';
 import { PatientProfilePage } from '@/features/patient/PatientProfilePage';
+import { ConsultationRoomPage } from '@/features/telehealth/ConsultationRoomPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,6 +46,7 @@ const queryClient = new QueryClient({
 const DOCTOR_NAV: PortalNavItem[] = [
   { to: '/doctor/dashboard', label: 'Overview', icon: 'ph:squares-four' },
   { to: '/doctor/appointments', label: 'Appointments', icon: 'ph:calendar-check' },
+  { to: '/doctor/prescriptions', label: 'Prescriptions', icon: 'ph:prescription' },
   { to: '/doctor/availability', label: 'Availability', icon: 'ph:clock' },
   { to: '/doctor/consultation-types', label: 'Consultation types', icon: 'ph:stethoscope' },
   { to: '/doctor/out-of-office', label: 'Out of office', icon: 'ph:calendar-x' },
@@ -77,12 +84,16 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
+          <CustomScrollbar />
+          <CommandPalette />
           <Routes>
             {/* Public & Patient Portal */}
             <Route element={<PublicLayout />}>
               <Route path="/" element={<HomePage />} />
               <Route path="/doctors" element={<DoctorsDirectoryPage />} />
               <Route path="/doctors/:slug" element={<BookingPage />} />
+              <Route path="/verify" element={<PrescriptionVerifyPage />} />
+              <Route path="/verify/:rxCode" element={<PrescriptionVerifyPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -93,6 +104,22 @@ export function App() {
                 element={
                   <ProtectedRoute roles={['PATIENT']}>
                     <PatientAppointmentsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/records"
+                element={
+                  <ProtectedRoute roles={['PATIENT']}>
+                    <PatientRecordsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/consultations/:id/room"
+                element={
+                  <ProtectedRoute roles={['PATIENT', 'DOCTOR']}>
+                    <ConsultationRoomPage />
                   </ProtectedRoute>
                 }
               />
@@ -128,6 +155,7 @@ export function App() {
               <Route index element={<Navigate to="/doctor/dashboard" replace />} />
               <Route path="dashboard" element={<DoctorDashboardPage />} />
               <Route path="appointments" element={<DoctorAppointmentsPage />} />
+              <Route path="prescriptions" element={<DoctorPrescriptionsPage />} />
               <Route path="availability" element={<DoctorAvailabilityPage />} />
               <Route path="consultation-types" element={<DoctorConsultationTypesPage />} />
               <Route path="out-of-office" element={<DoctorOutOfOfficePage />} />

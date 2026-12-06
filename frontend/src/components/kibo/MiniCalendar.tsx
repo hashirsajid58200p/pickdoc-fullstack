@@ -115,11 +115,11 @@ export function MiniCalendar({
               aria-pressed={isSelected}
               aria-label={`${iso}${isAvailable ? ', available' : ', unavailable'}`}
               className={cn(
-                'relative h-[42px] rounded-[8px] text-[13px] font-mono tabular-nums flex flex-col items-center justify-center transition-[color,background-color,border-color,transform] duration-150',
+                'relative h-[42px] rounded-[10px] text-[13.5px] tabular-nums flex flex-col items-center justify-center transition-[color,background-color,border-color,transform] duration-150',
                 isSelected
-                  ? 'bg-[#0B1F44] text-white font-medium border border-[#0B1F44] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] cursor-pointer'
+                  ? 'bg-[#0B1F44] text-white font-semibold border border-[#0B1F44] cursor-pointer'
                   : isAvailable
-                    ? 'bg-[#E8F0FC] text-[#0B1F44] font-medium border border-[rgba(11,31,68,0.08)] hover:border-[#0B1F44] hover:bg-[#DCE7F7] cursor-pointer active:scale-[0.97]'
+                    ? 'bg-[#EEF3FA] text-[#0B1F44] font-medium border border-[rgba(11,31,68,0.08)] hover:border-[#0B1F44] hover:bg-[#E1EAF6] cursor-pointer active:scale-[0.97]'
                     : 'bg-transparent text-[#94A3B8] cursor-not-allowed',
               )}
             >

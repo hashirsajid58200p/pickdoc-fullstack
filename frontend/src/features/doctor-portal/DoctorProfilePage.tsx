@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FieldLabel, Input, Textarea } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
+import { getImageSlot } from '@/config/imageSlots';
 import { useAuth } from '@/features/auth/AuthContext';
 import { api, getApiErrorMessage } from '@/lib/api';
 
@@ -72,7 +73,10 @@ export function DoctorProfilePage() {
 
         <FileDropzone
           label="Upload clinical portrait"
-          previewUrl={user?.avatarUrl}
+          previewUrl={
+            user?.avatarUrl ??
+            (user?.imageSlotId ? getImageSlot(user.imageSlotId).src : null)
+          }
           onFileSelect={(file) => {
             if (file) avatarMutation.mutate(file);
           }}
